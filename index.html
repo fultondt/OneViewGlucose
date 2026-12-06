@@ -102,7 +102,7 @@
           .catch(function () {
             document.getElementById("loading").hidden = true;
             showError("We could not load recent results. Your patient identity is still shown.");
-            renderResults([]);
+            renderResults([], true);
           });
       }).catch(function () {
         document.getElementById("loading").hidden = true;
@@ -199,14 +199,14 @@
     }
 
     // This fills the four patient-facing result rows from Observation fields; students should see the most recent value, date, or “Not recorded”.
-    function renderResults(observations) {
+    function renderResults(observations, searchFailed) {
       var definitions = [
         { label: "Height", code: "8302-2" },
         { label: "HDL", code: "2085-9" },
         { label: "LDL", code: "13457-7" }
       ];
       var hasAny = observations.length > 0;
-      document.getElementById("empty-state").hidden = hasAny;
+      document.getElementById("empty-state").hidden = hasAny || searchFailed;
       definitions.forEach(function (definition) {
         var resource = latestObservation(observations.filter(function (item) {
           return hasLoincCode(item, definition.code);
