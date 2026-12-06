@@ -7,7 +7,7 @@
   <meta name="description" content="A patient-facing view of identity and recent laboratory results.">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
-    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17202a; background: #f5f7fa; }
+    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17202a; background: #42b0f5; }
     * { box-sizing: border-box; }
     body { margin: 0; padding: 1.25rem; font-size: 1rem; line-height: 1.55; }
     main { width: min(100%, 48rem); margin: 0 auto; }
@@ -15,8 +15,11 @@
     h1 { margin: 0 0 .25rem; font-size: clamp(1.6rem, 5vw, 2.1rem); line-height: 1.2; }
     h2 { margin: 0 0 .75rem; font-size: 1.25rem; }
     .intro, .detail, .result-date { color: #46515d; }
-    .identity { margin: .5rem 0 1.5rem; }
-    .identity-name { font-size: 1.2rem; font-weight: 650; color: #17202a; }
+    .identity { margin: .5rem 0 1.5rem; padding: 1rem; border: 1px solid #b7d9ed; border-radius: .6rem; background: #f1f9fe; }
+    .identity-name { margin: 0 0 .8rem; font-size: 1.35rem; font-weight: 700; color: #17202a; }
+    .identity-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem 1rem; margin: 0; }
+    .identity-field dt { color: #46515d; font-size: .9rem; font-weight: 650; }
+    .identity-field dd { margin: .1rem 0 0; overflow-wrap: anywhere; }
     .results { margin-top: 1.5rem; }
     .result-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #d7dde5; }
     .result-list li { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 1.3fr); gap: 1rem; padding: .9rem 0; border-bottom: 1px solid #d7dde5; }
@@ -412,23 +415,45 @@
       output.appendChild(dateNode);
     }
 
-    // This formats a defensive FHIR name list, gender, birth date, and age; students should see available identity details and “not recorded” labels for missing fields.
+    // This reads the Patient name, birthDate, gender, and address fields; students should see the patient's name and clearly labeled identity details at the top.
     function renderIdentity(patient) {
-      var name = formatName(patient);
       var identity = document.getElementById("identity");
       identity.textContent = "";
-      var nameNode = document.createElement("div");
+      var nameNode = document.createElement("p");
       nameNode.className = "identity-name";
-      nameNode.textContent = name;
-      var detail = document.createElement("div");
-      detail.className = "detail";
-      detail.textContent = [
-        patient.gender || "Gender not recorded",
-        patient.birthDate || "Birth date not recorded",
-        formatAge(patient.birthDate)
-      ].join(" · ");
+      nameNode.textContent = formatName(patient);
       identity.appendChild(nameNode);
-      identity.appendChild(detail);
+
+      var fields = [
+        { label: "Date of birth", value: patient.birthDate || "Not recorded" },
+        { label: "Gender", value: patient.gender || "Not recorded" },
+        { label: "Age", value: formatAge(patient.birthDate) },
+        { label: "Address", value: formatAddress(patient.address) }
+      ];
+      var details = document.createElement("dl");
+      details.className = "identity-details";
+      fields.forEach(function (field) {
+        var group = document.createElement("div");
+        group.className = "identity-field";
+        var label = document.createElement("dt");
+        label.textContent = field.label;
+        var value = document.createElement("dd");
+        value.textContent = field.value;
+        group.appendChild(label);
+        group.appendChild(value);
+        details.appendChild(group);
+      });
+      identity.appendChild(details);
+    }
+
+    // This reads Patient.address entries and their text, street, city, region, postal code, and country fields; students should see a readable address or “Not recorded”.
+    function formatAddress(addresses) {
+      var items = Array.isArray(addresses) ? addresses.filter(Boolean) : [];
+      var address = items.filter(function (item) { return item.use === "home"; })[0] || items[0];
+      if (!address) return "Not recorded";
+      if (address.text) return address.text;
+      var lines = Array.isArray(address.line) ? address.line.filter(Boolean) : [];
+      return lines.concat([address.city, address.state, address.postalCode, address.country].filter(Boolean)).join(", ") || "Not recorded";
     }
 
     // This safely reads the first useful item from FHIR's name list without assuming given exists; students should see text or a constructed name, or “Name not recorded”.
