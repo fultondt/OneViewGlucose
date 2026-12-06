@@ -21,11 +21,19 @@
     .identity-field dt { color: #46515d; font-size: .9rem; font-weight: 650; }
     .identity-field dd { margin: .1rem 0 0; overflow-wrap: anywhere; }
     .results { margin-top: 1.5rem; }
+    .result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+    .metric-card { min-width: 0; padding: 1rem; border: 1px solid #c8d0da; border-radius: .65rem; background: #fff; }
     .result-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #d7dde5; }
-    .result-list li { display: grid; grid-template-columns: minmax(8rem, 1fr) minmax(0, 1.3fr); gap: 1rem; padding: .9rem 0; border-bottom: 1px solid #d7dde5; }
-    .result-label { font-weight: 650; }
-    .result-value { overflow-wrap: anywhere; }
+    .result-list li { padding: .9rem 0; border-bottom: 1px solid #d7dde5; }
+    .metric-card h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
+    .metric-help, .metric-date, .trend-note, .trend-summary { margin: .25rem 0; color: #46515d; font-size: .9rem; }
+    .metric-value { margin: .25rem 0; font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
+    .trend-visual { display: block; width: 100%; height: auto; margin-top: .5rem; }
+    .trend-line { fill: none; stroke: #075b91; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+    .trend-point { fill: #fff; stroke: #075b91; stroke-width: 3; }
+    .trend-summary { padding-left: 1.2rem; }
     .result-date { display: block; font-size: .9rem; }
+    @media (max-width: 30rem) { .result-grid { grid-template-columns: 1fr; } }
     .status { margin: 1rem 0; padding: .75rem 1rem; border-left: .25rem solid #53677d; background: #edf1f5; }
     .status.error { border-left-color: #982b25; background: #fff0ee; }
     footer { margin-top: 1rem; }
@@ -63,13 +71,16 @@
 
       <section class="results" aria-labelledby="results-title">
         <h2 id="results-title">Recent results</h2>
-        <p id="empty-state" class="status" hidden>The sandbox patient has no matching observations.</p>
-        <ul id="results" class="result-list">
-          <li><span class="result-label">Height</span><span class="result-value">Loading…</span></li>
-          <li><span class="result-label">Blood pressure</span><span class="result-value">Loading…</span></li>
-          <li><span class="result-label">HDL</span><span class="result-value">Loading…</span></li>
-          <li><span class="result-label">LDL</span><span class="result-value">Loading…</span></li>
-        </ul>
+        <p class="metric-help">A1C is a blood test that measures your average blood sugar over about 3 months.</p>
+        <p id="empty-state" class="status" hidden>No results are recorded for these measures yet.</p>
+        <div id="results" class="result-grid">
+          <article class="metric-card" data-result="Glucose"><h3>Glucose</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="A1C"><h3>A1C</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="Blood pressure"><h3>Blood pressure</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="LDL"><h3>LDL cholesterol</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="HDL"><h3>HDL cholesterol</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="Height"><h3>Height</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+        </div>
       </section>
 
       <section class="results" aria-labelledby="conditions-title">
@@ -179,7 +190,7 @@
 
     // This searches only Observation for the authorized patient and the six requested LOINC codes; students should see the newest matching measurement for each requested result.
     function searchObservations(client, patientId) {
-      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
+      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7", "2339-0", "2345-7", "4548-4"];
       var query = new URLSearchParams({
         patient: patientId,
         code: codes.map(function (code) { return "http://loinc.org|" + code; }).join(","),
@@ -331,14 +342,14 @@
       });
     }
 
-    // This reads valueQuantity.value and its unit (falling back to unit text fields); students should see a number and unit or “Not recorded”.
-    function quantityText(resource) {
+    // This reads valueQuantity.value and its unit; students should see glucose and A1C precision preserved and whole numbers for height, blood pressure, HDL, and LDL.
+    function quantityText(resource, useWholeNumber) {
       var quantity = resource && resource.valueQuantity;
-      if (!quantity || quantity.value == null) return "Not recorded";
+      if (!quantity || quantity.value == null) return resource ? "Not recorded" : "No result recorded";
       var unit = quantity.unit || quantity.code || "";
       var numericValue = Number(quantity.value);
-      var wholeValue = isFinite(numericValue) ? String(Math.round(numericValue)) : String(quantity.value);
-      return wholeValue + (unit ? " " + unit : "");
+      var displayValue = useWholeNumber && isFinite(numericValue) ? String(Math.round(numericValue)) : String(quantity.value);
+      return displayValue + (unit ? " " + unit : "");
     }
 
     // This reads effectiveDateTime or issued and formats it for a patient; students should see no date label when the resource has no date.
@@ -372,7 +383,7 @@
       var systolicObservation = latestObservation(observations.filter(function (item) { return hasLoincCode(item, "8480-6"); }));
       var diastolicObservation = latestObservation(observations.filter(function (item) { return hasLoincCode(item, "8462-4"); }));
       return {
-        value: quantityText(systolicObservation) + " / " + quantityText(diastolicObservation),
+        value: quantityText(systolicObservation, true) + " / " + quantityText(diastolicObservation, true),
         date: resultDate(systolicObservation) || resultDate(diastolicObservation)
       };
     }
@@ -380,44 +391,116 @@
     // This reads a panel component's valueQuantity.value and unit; students should see “Not recorded” when a blood pressure component has no value.
     function componentQuantityText(component) {
       if (!component) return "Not recorded";
-      return quantityText({ valueQuantity: component.valueQuantity });
+      return quantityText({ valueQuantity: component.valueQuantity }, true);
     }
 
-    // This fills the four patient-facing result rows from Observation fields; students should see the most recent value, date, or “Not recorded”.
+    // This selects the newest matching Observation by LOINC code and reads its quantity and date; students should see glucose, A1C, cholesterol, height, and blood pressure cards.
     function renderResults(observations, searchFailed) {
       var definitions = [
-        { label: "Height", code: "8302-2" },
-        { label: "HDL", code: "2085-9" },
-        { label: "LDL", code: "13457-7" }
+        { label: "Glucose", codes: ["2339-0", "2345-7"], wholeNumber: false },
+        { label: "A1C", codes: ["4548-4"], wholeNumber: false },
+        { label: "LDL", codes: ["13457-7"], wholeNumber: true },
+        { label: "HDL", codes: ["2085-9"], wholeNumber: true },
+        { label: "Height", codes: ["8302-2"], wholeNumber: true }
       ];
-      var hasAny = observations.length > 0;
-      document.getElementById("empty-state").hidden = hasAny || searchFailed;
+      document.getElementById("empty-state").hidden = observations.length > 0 || searchFailed;
       definitions.forEach(function (definition) {
-        var resource = latestObservation(observations.filter(function (item) {
-          return hasLoincCode(item, definition.code);
-        }));
-        setResult(definition.label, quantityText(resource), resultDate(resource));
+        var matching = observations.filter(function (item) {
+          return definition.codes.some(function (code) { return hasLoincCode(item, code); });
+        });
+        var resource = latestObservation(matching);
+        setResult(definition.label, quantityText(resource, definition.wholeNumber), resultDate(resource), matching);
       });
-      var bloodPressure = bloodPressureText(observations);
-      var hasBloodPressure = observations.some(function (item) {
+      var pressureItems = observations.filter(function (item) {
         return hasLoincCode(item, "85354-9") || hasLoincCode(item, "8480-6") || hasLoincCode(item, "8462-4");
       });
-      setResult("Blood pressure", bloodPressure.value, hasBloodPressure ? bloodPressure.date : "");
+      var bloodPressure = bloodPressureText(observations);
+      var hasBloodPressure = pressureItems.length > 0;
+      setResult("Blood pressure", hasBloodPressure ? bloodPressure.value : "No result recorded", bloodPressure.date, []);
     }
 
-    // This updates one named result row with text and an optional date; students should see readable text without relying on color.
-    function setResult(label, value, date) {
-      var rows = Array.prototype.slice.call(document.querySelectorAll("#results li"));
-      var row = rows.filter(function (item) {
-        return item.querySelector(".result-label").textContent === label;
-      })[0];
-      if (!row) return;
-      var output = row.querySelector(".result-value");
-      output.textContent = value;
-      var dateNode = document.createElement("span");
-      dateNode.className = "result-date";
-      dateNode.textContent = date ? "Date: " + date : "";
-      output.appendChild(dateNode);
+    // This updates one result card and its date and trend; students should see the latest number, unit, date, and a simple chart when multiple readings exist.
+    function setResult(label, value, date, readings) {
+      var card = document.querySelector('[data-result="' + label + '"]');
+      if (!card) return;
+      card.querySelector(".metric-value").textContent = value;
+      card.querySelector(".metric-date").textContent = date ? "Most recent result: " + date : "";
+      renderTrend(card.querySelector(".trend"), readings || [], label);
+    }
+
+    // This reads recent valueQuantity readings and units and builds a text summary plus an accessible mini chart when at least two same-unit readings exist.
+    function renderTrend(container, readings, label) {
+      container.textContent = "";
+      var values = readings.map(function (resource) {
+        return { resource: resource, quantity: resource.valueQuantity, value: Number(resource.valueQuantity && resource.valueQuantity.value) };
+      }).filter(function (item) {
+        return item.quantity && item.quantity.value != null && isFinite(item.value);
+      }).sort(function (a, b) { return observationTimestamp(a.resource) - observationTimestamp(b.resource); });
+      if (values.length < 2) {
+        if (values.length === 1) {
+          var note = document.createElement("p");
+          note.className = "trend-note";
+          note.textContent = "More results will create a trend over time.";
+          container.appendChild(note);
+        }
+        return;
+      }
+      // This identifies each reading's unit, falling back to its LOINC code when the server omits units; students should see a trend only when values can be compared safely.
+      var unitKeyFor = function (item) {
+        var unitKey = item.quantity.unit || item.quantity.code || "";
+        if (unitKey) return unitKey;
+        var codings = item.resource.code && Array.isArray(item.resource.code.coding) ? item.resource.code.coding : [];
+        var loinc = codings.filter(function (coding) { return coding.system === "http://loinc.org"; })[0];
+        return loinc ? "LOINC:" + loinc.code : "unit not recorded";
+      };
+      var unitKey = unitKeyFor(values[values.length - 1]);
+      values = values.filter(function (item) { return unitKeyFor(item) === unitKey; });
+      var unit = values[values.length - 1].quantity.unit || values[values.length - 1].quantity.code || "";
+      if (values.length < 2) {
+        var unitNote = document.createElement("p");
+        unitNote.className = "trend-note";
+        unitNote.textContent = "A trend is unavailable because the recorded units differ.";
+        container.appendChild(unitNote);
+        return;
+      }
+      values = values.slice(-5);
+      var nums = values.map(function (item) { return item.value; });
+      var min = Math.min.apply(null, nums);
+      var max = Math.max.apply(null, nums);
+      if (min === max) { min -= 1; max += 1; }
+      var points = nums.map(function (value, index) {
+        var x = 18 + (index * 264 / Math.max(1, nums.length - 1));
+        var y = 12 + ((max - value) * 76 / (max - min));
+        return { x: x, y: y };
+      });
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 300 100");
+      svg.setAttribute("class", "trend-visual");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", "Recent " + label + " readings, oldest to newest: " + values.map(function (item) {
+        return item.value + (unit ? " " + unit : "") + " on " + (resultDate(item.resource) || "date not recorded");
+      }).join("; "));
+      var polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      polyline.setAttribute("class", "trend-line");
+      polyline.setAttribute("points", points.map(function (point) { return point.x + "," + point.y; }).join(" "));
+      svg.appendChild(polyline);
+      points.forEach(function (point) {
+        var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        circle.setAttribute("class", "trend-point");
+        circle.setAttribute("cx", point.x);
+        circle.setAttribute("cy", point.y);
+        circle.setAttribute("r", "4");
+        svg.appendChild(circle);
+      });
+      container.appendChild(svg);
+      var summary = document.createElement("ol");
+      summary.className = "trend-summary";
+      values.forEach(function (item) {
+        var entry = document.createElement("li");
+        entry.textContent = (resultDate(item.resource) || "Date not recorded") + ": " + item.value + (unit ? " " + unit : "");
+        summary.appendChild(entry);
+      });
+      container.appendChild(summary);
     }
 
     // This reads the Patient name, birthDate, gender, and address fields; students should see the patient's name and clearly labeled identity details at the top.
