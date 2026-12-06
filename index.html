@@ -31,6 +31,7 @@
     .trend-visual { display: block; width: 100%; height: auto; margin-top: .5rem; }
     .trend-line { fill: none; stroke: #075b91; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
     .trend-point { fill: #fff; stroke: #075b91; stroke-width: 3; }
+    .trend-line.diastolic { stroke: #17202a; stroke-dasharray: 6 4; }
     .trend-summary { padding-left: 1.2rem; }
     .result-date { display: block; font-size: .9rem; }
     @media (max-width: 30rem) { .result-grid { grid-template-columns: 1fr; } }
@@ -417,6 +418,130 @@
       var bloodPressure = bloodPressureText(observations);
       var hasBloodPressure = pressureItems.length > 0;
       setResult("Blood pressure", hasBloodPressure ? bloodPressure.value : "No result recorded", bloodPressure.date, []);
+      var pressureCard = document.querySelector('[data-result="Blood pressure"]');
+      renderBloodPressureTrend(pressureCard.querySelector(".trend"), observations);
+    }
+
+    // This reads systolic and diastolic valueQuantity fields from blood pressure panels, or matches separate coded observations by date; students should see paired readings for a trend.
+    function bloodPressureReadings(observations) {
+      var panels = observations.filter(function (item) { return hasLoincCode(item, "85354-9"); });
+      // This finds a panel component by its LOINC code; students should see the systolic or diastolic number from each panel.
+      var componentFor = function (panel, code) {
+        var components = Array.isArray(panel.component) ? panel.component : [];
+        return components.filter(function (item) {
+          return item.code && item.code.coding && item.code.coding.some(function (coding) {
+            return coding.system === "http://loinc.org" && coding.code === code;
+          });
+        })[0];
+      };
+      var panelReadings = panels.map(function (panel) {
+        var systolic = componentFor(panel, "8480-6");
+        var diastolic = componentFor(panel, "8462-4");
+        if (!systolic || !diastolic || !systolic.valueQuantity || !diastolic.valueQuantity) return null;
+        return {
+          systolic: Number(systolic.valueQuantity.value),
+          diastolic: Number(diastolic.valueQuantity.value),
+          systolicUnit: systolic.valueQuantity.unit || systolic.valueQuantity.code || "",
+          diastolicUnit: diastolic.valueQuantity.unit || diastolic.valueQuantity.code || "",
+          timestamp: observationTimestamp(panel),
+          date: resultDate(panel)
+        };
+      }).filter(function (item) {
+        return item && isFinite(item.systolic) && isFinite(item.diastolic);
+      });
+      if (panelReadings.length) return panelReadings.sort(function (a, b) { return a.timestamp - b.timestamp; });
+
+      var systolicItems = observations.filter(function (item) { return hasLoincCode(item, "8480-6"); })
+        .sort(function (a, b) { return observationTimestamp(a) - observationTimestamp(b); });
+      var diastolicItems = observations.filter(function (item) { return hasLoincCode(item, "8462-4"); })
+        .sort(function (a, b) { return observationTimestamp(a) - observationTimestamp(b); });
+      var separateReadings = [];
+      systolicItems.forEach(function (systolic, index) {
+        var systolicDate = (systolic.effectiveDateTime || systolic.issued || "").slice(0, 10);
+        var matchingDiastolic = diastolicItems.filter(function (item) {
+          var diastolicDate = (item.effectiveDateTime || item.issued || "").slice(0, 10);
+          return systolicDate && systolicDate === diastolicDate;
+        })[0];
+        if (!matchingDiastolic && !systolicDate && diastolicItems[index] && !(diastolicItems[index].effectiveDateTime || diastolicItems[index].issued)) {
+          matchingDiastolic = diastolicItems[index];
+        }
+        var systolicQuantity = systolic.valueQuantity;
+        var diastolicQuantity = matchingDiastolic && matchingDiastolic.valueQuantity;
+        if (!systolicQuantity || !diastolicQuantity) return;
+        separateReadings.push({
+          systolic: Number(systolicQuantity.value),
+          diastolic: Number(diastolicQuantity.value),
+          systolicUnit: systolicQuantity.unit || systolicQuantity.code || "",
+          diastolicUnit: diastolicQuantity.unit || diastolicQuantity.code || "",
+          timestamp: observationTimestamp(systolic),
+          date: resultDate(systolic) || resultDate(matchingDiastolic)
+        });
+      });
+      return separateReadings.filter(function (item) {
+        return isFinite(item.systolic) && isFinite(item.diastolic);
+      }).sort(function (a, b) { return a.timestamp - b.timestamp; });
+    }
+
+    // This charts systolic and diastolic readings when two or more comparable pairs exist; students should see dated numbers and a text legend for both lines.
+    function renderBloodPressureTrend(container, observations) {
+      container.textContent = "";
+      var readings = bloodPressureReadings(observations);
+      if (readings.length < 2) {
+        if (readings.length === 1) {
+          var note = document.createElement("p");
+          note.className = "trend-note";
+          note.textContent = "More results will create a trend over time.";
+          container.appendChild(note);
+        }
+        return;
+      }
+      var unit = readings[readings.length - 1].systolicUnit;
+      if (readings.some(function (item) { return item.systolicUnit !== unit || item.diastolicUnit !== unit; })) {
+        var unitNote = document.createElement("p");
+        unitNote.className = "trend-note";
+        unitNote.textContent = "A trend is unavailable because the recorded units differ.";
+        container.appendChild(unitNote);
+        return;
+      }
+      readings = readings.slice(-5);
+      var allValues = [];
+      readings.forEach(function (item) { allValues.push(item.systolic, item.diastolic); });
+      var min = Math.min.apply(null, allValues);
+      var max = Math.max.apply(null, allValues);
+      if (min === max) { min -= 1; max += 1; }
+      var systolicPoints = [];
+      var diastolicPoints = [];
+      readings.forEach(function (item, index) {
+        var x = 18 + (index * 264 / Math.max(1, readings.length - 1));
+        systolicPoints.push({ x: x, y: 12 + ((max - item.systolic) * 76 / (max - min)) });
+        diastolicPoints.push({ x: x, y: 12 + ((max - item.diastolic) * 76 / (max - min)) });
+      });
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 300 100");
+      svg.setAttribute("class", "trend-visual");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", "Blood pressure trend, systolic and diastolic, oldest to newest: " + readings.map(function (item) {
+        return Math.round(item.systolic) + " over " + Math.round(item.diastolic) + (unit ? " " + unit : "") + " on " + (item.date || "date not recorded");
+      }).join("; "));
+      [[systolicPoints, "trend-line"], [diastolicPoints, "trend-line diastolic"]].forEach(function (series) {
+        var line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        line.setAttribute("class", series[1]);
+        line.setAttribute("points", series[0].map(function (point) { return point.x + "," + point.y; }).join(" "));
+        svg.appendChild(line);
+      });
+      container.appendChild(svg);
+      var legend = document.createElement("p");
+      legend.className = "trend-note";
+      legend.textContent = "Solid line: systolic (top number). Dashed line: diastolic (bottom number).";
+      container.appendChild(legend);
+      var summary = document.createElement("ol");
+      summary.className = "trend-summary";
+      readings.forEach(function (item) {
+        var entry = document.createElement("li");
+        entry.textContent = (item.date || "Date not recorded") + ": " + Math.round(item.systolic) + " / " + Math.round(item.diastolic) + (unit ? " " + unit : "");
+        summary.appendChild(entry);
+      });
+      container.appendChild(summary);
     }
 
     // This updates one result card and its date and trend; students should see the latest number, unit, date, and a simple chart when multiple readings exist.
