@@ -28,7 +28,6 @@
     footer { margin-top: 1rem; }
     button, a { font: inherit; }
     a { color: #064f91; text-underline-offset: .15em; }
-    @media (max-width:  thirtyrem) { body { padding: .75rem; } }
     @media (max-width: 30rem) { .result-list li { grid-template-columns: 1fr; gap: .15rem; } }
   </style>
 </head>
@@ -65,6 +64,23 @@
         </ul>
       </section>
 
+      <section class="results" aria-labelledby="conditions-title">
+        <h2 id="conditions-title">Conditions</h2>
+        <ul id="conditions" class="result-list"><li>Loading…</li></ul>
+      </section>
+      <section class="results" aria-labelledby="allergies-title">
+        <h2 id="allergies-title">Allergies and intolerances</h2>
+        <ul id="allergies" class="result-list"><li>Loading…</li></ul>
+      </section>
+      <section class="results" aria-labelledby="medications-title">
+        <h2 id="medications-title">Medications</h2>
+        <ul id="medications" class="result-list"><li>Loading…</li></ul>
+      </section>
+      <section class="results" aria-labelledby="immunizations-title">
+        <h2 id="immunizations-title">Immunizations</h2>
+        <ul id="immunizations" class="result-list"><li>Loading…</li></ul>
+      </section>
+
       <footer><a href="./" id="sign-out">Sign out</a></footer>
     </section>
   </main>
@@ -94,16 +110,34 @@
     function loadPatientRecord(client) {
       return client.patient.read().then(function (patient) {
         renderIdentity(patient);
-        return searchObservations(client, client.patient.id)
-          .then(function (observations) {
-            document.getElementById("loading").hidden = true;
-            renderResults(observations);
-          })
-          .catch(function () {
-            document.getElementById("loading").hidden = true;
-            showError("We could not load recent results. Your patient identity is still shown.");
-            renderResults([], true);
+        var patientId = client.patient.id;
+        var types = [
+          { type: "Condition", listId: "conditions" },
+          { type: "AllergyIntolerance", listId: "allergies" },
+          { type: "MedicationRequest", listId: "medications" },
+          { type: "Immunization", listId: "immunizations" }
+        ];
+        var requests = [searchObservations(client, patientId).then(function (items) {
+          return { key: "observations", items: items };
+        }).catch(function () {
+          return { key: "observations", failed: true, items: [] };
+        })].concat(types.map(function (item) {
+          return searchPatientResource(client, item.type, patientId).then(function (items) {
+            return { key: item.listId, items: items };
+          }).catch(function () {
+            return { key: item.listId, failed: true, items: [] };
           });
+        }));
+        return Promise.all(requests).then(function (sections) {
+          document.getElementById("loading").hidden = true;
+          if (sections.some(function (section) { return section.failed; })) {
+            showError("Some patient information could not be loaded. Other available sections are still shown.");
+          }
+          sections.forEach(function (section) {
+            if (section.key === "observations") renderResults(section.items, section.failed);
+            else renderResourceList(section.key, section.items, section.failed);
+          });
+        });
       }).catch(function () {
         document.getElementById("loading").hidden = true;
         showError("We could not load your patient identity. Please sign in again or try later.");
@@ -123,6 +157,65 @@
         return ((bundle && bundle.entry) || [])
           .map(function (entry) { return entry.resource; })
           .filter(function (resource) { return resource && resource.resourceType === "Observation"; });
+      });
+    }
+
+    // This requests one FHIR resource type for the authorized patient and reads the returned Bundle entries; students should see that patient's conditions, allergies, medication requests, or immunizations.
+    function searchPatientResource(client, resourceType, patientId) {
+      var query = new URLSearchParams({ patient: patientId, "_count": "100" });
+      return client.request(resourceType + "?" + query.toString()).then(function (bundle) {
+        return ((bundle && bundle.entry) || [])
+          .map(function (entry) { return entry.resource; })
+          .filter(function (resource) { return resource && resource.resourceType === resourceType; });
+      });
+    }
+
+    // This reads names, statuses, and dates from each returned resource; students should see a short readable description or “None recorded”.
+    function describeResource(resource) {
+      var status = resource.status || (resource.clinicalStatus && formatCode(resource.clinicalStatus)) || "";
+      var date = resource.onsetDateTime || resource.recordedDate || resource.authoredOn || resource.occurrenceDateTime || "";
+      var label = "";
+      if (resource.resourceType === "Condition") label = formatCode(resource.code);
+      if (resource.resourceType === "AllergyIntolerance") label = formatCode(resource.code) || "Allergy or intolerance";
+      if (resource.resourceType === "MedicationRequest") {
+        label = formatCode(resource.medicationCodeableConcept)
+          || (resource.medicationReference && resource.medicationReference.display)
+          || "Medication";
+      }
+      if (resource.resourceType === "Immunization") label = formatCode(resource.vaccineCode) || "Immunization";
+      var details = [status, date ? new Date(date).toLocaleDateString() : ""].filter(Boolean);
+      return label + (details.length ? " — " + details.join(" · ") : "");
+    }
+
+    // This reads code.text or the first available coding display from a FHIR CodeableConcept; students should see a human-readable condition, allergy, medicine, or vaccine name.
+    function formatCode(codeableConcept) {
+      if (!codeableConcept) return "";
+      if (codeableConcept.text) return codeableConcept.text;
+      var codings = Array.isArray(codeableConcept.coding) ? codeableConcept.coding : [];
+      var coding = codings.filter(function (item) { return item && (item.display || item.code); })[0];
+      return coding ? (coding.display || coding.code) : "";
+    }
+
+    // This fills a section from the returned patient resources; students should see each readable item, “None recorded”, or an explanation if that search failed.
+    function renderResourceList(listId, items, failed) {
+      var list = document.getElementById(listId);
+      list.textContent = "";
+      if (failed) {
+        var errorItem = document.createElement("li");
+        errorItem.textContent = "This section could not be loaded.";
+        list.appendChild(errorItem);
+        return;
+      }
+      if (!items.length) {
+        var emptyItem = document.createElement("li");
+        emptyItem.textContent = "None recorded";
+        list.appendChild(emptyItem);
+        return;
+      }
+      items.forEach(function (resource) {
+        var item = document.createElement("li");
+        item.textContent = describeResource(resource);
+        list.appendChild(item);
       });
     }
 
