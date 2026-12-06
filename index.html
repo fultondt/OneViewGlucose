@@ -69,6 +69,15 @@
         <h2 id="identity-title">Patient</h2>
         <div id="identity" class="identity" aria-live="polite"></div>
       </section>
+      <section class="results" aria-labelledby="contacts-title">
+        <h2 id="contacts-title">Emergency and other contacts</h2>
+        <p class="detail">Contact details shown here come from the patient record.</p>
+        <ul id="patient-contacts" class="result-list"><li>Loading…</li></ul>
+      </section>
+      <section class="results" aria-labelledby="coverage-title">
+        <h2 id="coverage-title">Insurance coverage</h2>
+        <ul id="coverage" class="result-list"><li>Loading…</li></ul>
+      </section>
 
       <section class="results" aria-labelledby="results-title">
         <h2 id="results-title">Recent results</h2>
@@ -151,6 +160,7 @@
     function loadPatientRecord(client) {
       return client.patient.read().then(function (patient) {
         renderIdentity(patient);
+        renderPatientContacts(patient.contact);
         var patientId = client.patient.id;
         var types = [
           { type: "Condition", listId: "conditions" },
@@ -161,7 +171,8 @@
           { type: "Device", listId: "devices" },
           { type: "DeviceUseStatement", listId: "device-use" },
           { type: "Goal", listId: "goals" },
-          { type: "NutritionOrder", listId: "nutrition" }
+          { type: "NutritionOrder", listId: "nutrition" },
+          { type: "Coverage", listId: "coverage" }
         ];
         var requests = [searchObservations(client, patientId).then(function (items) {
           return { key: "observations", items: items };
@@ -216,7 +227,7 @@
       });
     }
 
-    // This reads names, goal description and target fields, medication and device details, statuses, and dates; students should see a readable summary for each returned patient resource.
+    // This reads names, goal and medication details, device information, insurance identifiers, statuses, and dates; students should see a readable summary for each returned patient resource.
     function describeResource(resource) {
       var status = resource.status || resource.lifecycleStatus || (resource.clinicalStatus && formatCode(resource.clinicalStatus)) || "";
       var date = resource.onsetDateTime || resource.recordedDate || resource.authoredOn || resource.occurrenceDateTime || resource.effectiveDateTime || resource.dateTime || resource.startDate || "";
@@ -267,6 +278,25 @@
           extra.push("Formula: " + formatCode(resource.enteralFormula.baseFormulaType));
         }
         if (resource.enteralFormula && resource.enteralFormula.productName) extra.push(resource.enteralFormula.productName);
+      }
+      if (resource.resourceType === "Coverage") {
+        var payors = (resource.payor || []).map(function (item) {
+          return item.display || (item.identifier && item.identifier.value) || "";
+        }).filter(Boolean);
+        label = payors[0] || (resource.insurer && resource.insurer.display) || "Insurance coverage";
+        if (resource.subscriberId) extra.push("Member ID: " + resource.subscriberId);
+        if (resource.type) extra.push("Plan type: " + formatCode(resource.type));
+        if (resource.relationship) extra.push("Subscriber relationship: " + formatCode(resource.relationship));
+        (resource.class || []).forEach(function (item) {
+          var classText = [item.name, item.value].filter(Boolean).join(": ");
+          if (classText) extra.push(classText);
+        });
+        if (resource.period) {
+          var period = [resource.period.start, resource.period.end].filter(Boolean).map(function (item) {
+            return new Date(item).toLocaleDateString();
+          });
+          if (period.length) extra.push("Coverage period: " + period.join(" to "));
+        }
       }
       var details = [status, date ? new Date(date).toLocaleDateString() : ""].filter(Boolean).concat(extra);
       return (label || "Record") + (details.length ? " — " + details.join(" · ") : "");
@@ -675,6 +705,48 @@
       if (address.text) return address.text;
       var lines = Array.isArray(address.line) ? address.line.filter(Boolean) : [];
       return lines.concat([address.city, address.state, address.postalCode, address.country].filter(Boolean)).join(", ") || "Not recorded";
+    }
+
+    // This reads Patient.contact name, relationship, phone, and email fields; students should see any recorded contacts and tap-to-call or email links.
+    function renderPatientContacts(contacts) {
+      var list = document.getElementById("patient-contacts");
+      list.textContent = "";
+      var items = Array.isArray(contacts) ? contacts.filter(Boolean) : [];
+      if (!items.length) {
+        var empty = document.createElement("li");
+        empty.textContent = "No contact information is recorded for this patient.";
+        list.appendChild(empty);
+        return;
+      }
+      items.forEach(function (contact) {
+        var li = document.createElement("li");
+        var name = contact.name ? formatName({ name: [contact.name] }) : "";
+        var organization = contact.organization && contact.organization.display || "";
+        var relationships = (contact.relationship || []).map(formatCode).filter(Boolean);
+        var heading = document.createElement("strong");
+        heading.textContent = [relationships.join(", "), name || organization || "Contact"].filter(Boolean).join(" — ");
+        li.appendChild(heading);
+        var points = Array.isArray(contact.telecom) ? contact.telecom : [];
+        points.forEach(function (point) {
+          if (!point || !point.value) return;
+          var detail = document.createElement("div");
+          var link = document.createElement("a");
+          var label = point.system === "phone" ? "Phone" : point.system === "email" ? "Email" : (point.system || "Contact");
+          link.textContent = label + ": " + point.value;
+          if (point.system === "phone") {
+            link.href = "tel:" + point.value.replace(/[^0-9+*#,;]/g, "");
+          } else if (point.system === "email") {
+            link.href = "mailto:" + point.value;
+          } else {
+            detail.textContent = label + ": " + point.value;
+            li.appendChild(detail);
+            return;
+          }
+          detail.appendChild(link);
+          li.appendChild(detail);
+        });
+        list.appendChild(li);
+      });
     }
 
     // This safely reads the first useful item from FHIR's name list without assuming given exists; students should see text or a constructed name, or “Name not recorded”.
