@@ -343,13 +343,20 @@
       });
     }
 
-    // This reads valueQuantity.value and its unit; students should see glucose and A1C precision preserved and whole numbers for height, blood pressure, HDL, and LDL.
+    // This formats one result number to a whole number when requested, otherwise to at most two decimal places; students should never see more than two decimals.
+    function formatMeasurementNumber(value, useWholeNumber) {
+      var numericValue = Number(value);
+      if (!isFinite(numericValue)) return String(value);
+      if (useWholeNumber) return String(Math.round(numericValue));
+      return String(Number(numericValue.toFixed(2)));
+    }
+
+    // This reads valueQuantity.value and its unit; students should see glucose and A1C precision preserved to two decimals and whole numbers for height, blood pressure, HDL, and LDL.
     function quantityText(resource, useWholeNumber) {
       var quantity = resource && resource.valueQuantity;
       if (!quantity || quantity.value == null) return resource ? "Not recorded" : "No result recorded";
       var unit = quantity.unit || quantity.code || "";
-      var numericValue = Number(quantity.value);
-      var displayValue = useWholeNumber && isFinite(numericValue) ? String(Math.round(numericValue)) : String(quantity.value);
+      var displayValue = formatMeasurementNumber(quantity.value, useWholeNumber);
       return displayValue + (unit ? " " + unit : "");
     }
 
@@ -410,7 +417,7 @@
           return definition.codes.some(function (code) { return hasLoincCode(item, code); });
         });
         var resource = latestObservation(matching);
-        setResult(definition.label, quantityText(resource, definition.wholeNumber), resultDate(resource), matching);
+        setResult(definition.label, quantityText(resource, definition.wholeNumber), resultDate(resource), matching, definition.wholeNumber);
       });
       var pressureItems = observations.filter(function (item) {
         return hasLoincCode(item, "85354-9") || hasLoincCode(item, "8480-6") || hasLoincCode(item, "8462-4");
@@ -545,16 +552,16 @@
     }
 
     // This updates one result card and its date and trend; students should see the latest number, unit, date, and a simple chart when multiple readings exist.
-    function setResult(label, value, date, readings) {
+    function setResult(label, value, date, readings, wholeNumber) {
       var card = document.querySelector('[data-result="' + label + '"]');
       if (!card) return;
       card.querySelector(".metric-value").textContent = value;
       card.querySelector(".metric-date").textContent = date ? "Most recent result: " + date : "";
-      renderTrend(card.querySelector(".trend"), readings || [], label);
+      renderTrend(card.querySelector(".trend"), readings || [], label, wholeNumber);
     }
 
     // This reads recent valueQuantity readings and units and builds a text summary plus an accessible mini chart when at least two same-unit readings exist.
-    function renderTrend(container, readings, label) {
+    function renderTrend(container, readings, label, wholeNumber) {
       container.textContent = "";
       var values = readings.map(function (resource) {
         return { resource: resource, quantity: resource.valueQuantity, value: Number(resource.valueQuantity && resource.valueQuantity.value) };
@@ -603,7 +610,7 @@
       svg.setAttribute("class", "trend-visual");
       svg.setAttribute("role", "img");
       svg.setAttribute("aria-label", "Recent " + label + " readings, oldest to newest: " + values.map(function (item) {
-        return item.value + (unit ? " " + unit : "") + " on " + (resultDate(item.resource) || "date not recorded");
+        return formatMeasurementNumber(item.value, wholeNumber) + (unit ? " " + unit : "") + " on " + (resultDate(item.resource) || "date not recorded");
       }).join("; "));
       var polyline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
       polyline.setAttribute("class", "trend-line");
@@ -622,7 +629,7 @@
       summary.className = "trend-summary";
       values.forEach(function (item) {
         var entry = document.createElement("li");
-        entry.textContent = (resultDate(item.resource) || "Date not recorded") + ": " + item.value + (unit ? " " + unit : "");
+        entry.textContent = (resultDate(item.resource) || "Date not recorded") + ": " + formatMeasurementNumber(item.value, wholeNumber) + (unit ? " " + unit : "");
         summary.appendChild(entry);
       });
       container.appendChild(summary);
