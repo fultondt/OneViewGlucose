@@ -246,7 +246,9 @@
       var quantity = resource && resource.valueQuantity;
       if (!quantity || quantity.value == null) return "Not recorded";
       var unit = quantity.unit || quantity.code || "";
-      return String(quantity.value) + (unit ? " " + unit : "");
+      var numericValue = Number(quantity.value);
+      var wholeValue = isFinite(numericValue) ? String(Math.round(numericValue)) : String(quantity.value);
+      return wholeValue + (unit ? " " + unit : "");
     }
 
     // This reads effectiveDateTime or issued and formats it for a patient; students should see no date label when the resource has no date.
