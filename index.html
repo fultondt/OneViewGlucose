@@ -185,7 +185,7 @@
       });
     }
 
-    // This requests one FHIR resource type for the authorized patient and reads the returned Bundle entries; students should see that patient's conditions, allergies, medication requests, or immunizations.
+    // This requests one FHIR resource type for the authorized patient and reads Bundle entries; students should see that patient's conditions, allergies, medicines, immunizations, medication administrations, devices, goals, or nutrition orders.
     function searchPatientResource(client, resourceType, patientId) {
       var query = new URLSearchParams({ patient: patientId, "_count": "100" });
       return client.request(resourceType + "?" + query.toString()).then(function (bundle) {
