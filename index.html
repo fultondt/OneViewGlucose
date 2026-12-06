@@ -80,6 +80,26 @@
         <h2 id="immunizations-title">Immunizations</h2>
         <ul id="immunizations" class="result-list"><li>Loading…</li></ul>
       </section>
+      <section class="results" aria-labelledby="administrations-title">
+        <h2 id="administrations-title">Medication administrations</h2>
+        <ul id="administrations" class="result-list"><li>Loading…</li></ul>
+      </section>
+      <section class="results" aria-labelledby="devices-title">
+        <h2 id="devices-title">Medical devices</h2>
+        <ul id="devices" class="result-list"><li>Loading…</li></ul>
+      </section>
+      <section class="results" aria-labelledby="device-use-title">
+        <h2 id="device-use-title">Device use</h2>
+        <ul id="device-use" class="result-list"><li>Loading…</li></ul>
+      </section>
+      <section class="results" aria-labelledby="goals-title">
+        <h2 id="goals-title">Goals</h2>
+        <ul id="goals" class="result-list"><li>Loading…</li></ul>
+      </section>
+      <section class="results" aria-labelledby="nutrition-title">
+        <h2 id="nutrition-title">Nutrition orders</h2>
+        <ul id="nutrition" class="result-list"><li>Loading…</li></ul>
+      </section>
 
       <footer><a href="./" id="sign-out">Sign out</a></footer>
     </section>
@@ -115,7 +135,12 @@
           { type: "Condition", listId: "conditions" },
           { type: "AllergyIntolerance", listId: "allergies" },
           { type: "MedicationRequest", listId: "medications" },
-          { type: "Immunization", listId: "immunizations" }
+          { type: "Immunization", listId: "immunizations" },
+          { type: "MedicationAdministration", listId: "administrations" },
+          { type: "Device", listId: "devices" },
+          { type: "DeviceUseStatement", listId: "device-use" },
+          { type: "Goal", listId: "goals" },
+          { type: "NutritionOrder", listId: "nutrition" }
         ];
         var requests = [searchObservations(client, patientId).then(function (items) {
           return { key: "observations", items: items };
@@ -170,11 +195,12 @@
       });
     }
 
-    // This reads names, statuses, and dates from each returned resource; students should see a short readable description or “None recorded”.
+    // This reads names, goal description and target fields, medication and device details, statuses, and dates; students should see a readable summary for each returned patient resource.
     function describeResource(resource) {
-      var status = resource.status || (resource.clinicalStatus && formatCode(resource.clinicalStatus)) || "";
-      var date = resource.onsetDateTime || resource.recordedDate || resource.authoredOn || resource.occurrenceDateTime || "";
+      var status = resource.status || resource.lifecycleStatus || (resource.clinicalStatus && formatCode(resource.clinicalStatus)) || "";
+      var date = resource.onsetDateTime || resource.recordedDate || resource.authoredOn || resource.occurrenceDateTime || resource.effectiveDateTime || resource.dateTime || resource.startDate || "";
       var label = "";
+      var extra = [];
       if (resource.resourceType === "Condition") label = formatCode(resource.code);
       if (resource.resourceType === "AllergyIntolerance") label = formatCode(resource.code) || "Allergy or intolerance";
       if (resource.resourceType === "MedicationRequest") {
@@ -182,9 +208,65 @@
           || (resource.medicationReference && resource.medicationReference.display)
           || "Medication";
       }
+      if (resource.resourceType === "MedicationAdministration") {
+        label = formatCode(resource.medicationCodeableConcept)
+          || (resource.medicationReference && resource.medicationReference.display)
+          || "Medication";
+        if (resource.dosage && resource.dosage.dose && resource.dosage.dose.value != null) {
+          extra.push("Dose: " + resource.dosage.dose.value + (resource.dosage.dose.unit ? " " + resource.dosage.dose.unit : ""));
+        }
+      }
       if (resource.resourceType === "Immunization") label = formatCode(resource.vaccineCode) || "Immunization";
-      var details = [status, date ? new Date(date).toLocaleDateString() : ""].filter(Boolean);
-      return label + (details.length ? " — " + details.join(" · ") : "");
+      if (resource.resourceType === "Device") {
+        var deviceName = (resource.deviceName || []).filter(function (item) { return item && item.name; })[0];
+        label = (deviceName && deviceName.name) || resource.modelNumber || resource.type && formatCode(resource.type) || "Medical device";
+        if (resource.manufacturer) extra.push(resource.manufacturer);
+      }
+      if (resource.resourceType === "DeviceUseStatement") {
+        label = (resource.device && resource.device.display) || (resource.device && resource.device.reference) || "Device use";
+      }
+      if (resource.resourceType === "Goal") {
+        label = formatCode(resource.description) || "Patient goal";
+        (resource.target || []).forEach(function (target) {
+          if (target.measure) extra.push("Measure: " + formatCode(target.measure));
+          Object.keys(target).filter(function (key) { return /^detail[A-Z]/.test(key); }).forEach(function (key) {
+            extra.push("Target: " + formatGoalDetail(target[key]));
+          });
+        });
+      }
+      if (resource.resourceType === "NutritionOrder") {
+        label = "Nutrition order";
+        var oralTypes = resource.oralDiet && resource.oralDiet.type || [];
+        oralTypes.forEach(function (item) { var text = formatCode(item); if (text) extra.push(text); });
+        (resource.supplement || []).forEach(function (item) {
+          var supplementName = formatCode(item.type);
+          if (supplementName) extra.push("Supplement: " + supplementName);
+        });
+        if (resource.enteralFormula && resource.enteralFormula.baseFormulaType) {
+          extra.push("Formula: " + formatCode(resource.enteralFormula.baseFormulaType));
+        }
+        if (resource.enteralFormula && resource.enteralFormula.productName) extra.push(resource.enteralFormula.productName);
+      }
+      var details = [status, date ? new Date(date).toLocaleDateString() : ""].filter(Boolean).concat(extra);
+      return (label || "Record") + (details.length ? " — " + details.join(" · ") : "");
+    }
+
+    // This reads a Goal target detail choice such as text, a quantity, or a range; students should see the goal's target in words and numbers.
+    function formatGoalDetail(detail) {
+      if (detail == null) return "";
+      if (typeof detail !== "object") return String(detail);
+      if (detail.text) return detail.text;
+      if (detail.coding) return formatCode(detail);
+      if (detail.value != null) return String(detail.value) + (detail.unit ? " " + detail.unit : "");
+      if (detail.low || detail.high) {
+        var low = detail.low ? String(detail.low.value) + (detail.low.unit ? " " + detail.low.unit : "") : "";
+        var high = detail.high ? String(detail.high.value) + (detail.high.unit ? " " + detail.high.unit : "") : "";
+        return [low, high].filter(Boolean).join(" to ");
+      }
+      if (detail.numerator || detail.denominator) {
+        return formatGoalDetail(detail.numerator) + " / " + formatGoalDetail(detail.denominator);
+      }
+      return JSON.stringify(detail);
     }
 
     // This reads code.text or the first available coding display from a FHIR CodeableConcept; students should see a human-readable condition, allergy, medicine, or vaccine name.
