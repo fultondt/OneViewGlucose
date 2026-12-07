@@ -180,8 +180,6 @@
           { type: "MedicationRequest", listId: "medications" },
           { type: "Immunization", listId: "immunizations" },
           { type: "MedicationAdministration", listId: "administrations" },
-          { type: "Device", listId: "devices" },
-          { type: "DeviceUseStatement", listId: "device-use" },
           { type: "Goal", listId: "goals" },
           { type: "NutritionOrder", listId: "nutrition" },
           { type: "Coverage", listId: "coverage" }
@@ -262,14 +260,6 @@
         }
       }
       if (resource.resourceType === "Immunization") label = formatCode(resource.vaccineCode) || "Immunization";
-      if (resource.resourceType === "Device") {
-        var deviceName = (resource.deviceName || []).filter(function (item) { return item && item.name; })[0];
-        label = (deviceName && deviceName.name) || resource.modelNumber || resource.type && formatCode(resource.type) || "Medical device";
-        if (resource.manufacturer) extra.push(resource.manufacturer);
-      }
-      if (resource.resourceType === "DeviceUseStatement") {
-        label = (resource.device && resource.device.display) || (resource.device && resource.device.reference) || "Device use";
-      }
       if (resource.resourceType === "Goal") {
         label = formatCode(resource.description) || "Patient goal";
         (resource.target || []).forEach(function (target) {
@@ -803,7 +793,6 @@
         { title: "Immunizations", code: "11369-6", keys: ["immunizations"] },
         { title: "Recent results", code: "30954-2", keys: ["observations"] },
         { title: "Goals", keys: ["goals"] },
-        { title: "Medical devices", keys: ["devices", "device-use"] },
         { title: "Nutrition orders", keys: ["nutrition"] },
         { title: "Insurance coverage", keys: ["coverage"] }
       ];
