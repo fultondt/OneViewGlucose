@@ -6,6 +6,7 @@
   <title>Patient record | OneViewGlucose</title>
   <meta name="description" content="A patient-facing view of identity and recent laboratory results.">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17202a; background: #42b0f5; }
     * { box-sizing: border-box; }
@@ -40,6 +41,13 @@
     footer { margin-top: 1rem; }
     .brand { display: flex; justify-content: center; margin: 0 auto 1rem; }
     .brand img { display: block; width: min(100%, 22rem); max-height: 14rem; object-fit: cover; object-position: center; border: 1px solid #d7dde5; border-radius: .75rem; }
+    .share-area { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #d7dde5; }
+    .share-area button { padding: .6rem 1rem; border: 0; border-radius: .4rem; background: #075b91; color: #fff; cursor: pointer; }
+    .share-area button:disabled { opacity: .65; cursor: wait; }
+    .share-note { color: #46515d; }
+    #share-link { display: block; width: 100%; min-height: 4.5rem; margin-top: .75rem; font: inherit; }
+    #qr { width: fit-content; max-width: 100%; margin-top: .75rem; padding: .5rem; background: #fff; }
+    #qr img, #qr canvas { display: block; max-width: 100%; height: auto; }
     button, a { font: inherit; }
     a { color: #064f91; text-underline-offset: .15em; }
     @media (max-width: 30rem) { .result-list li { grid-template-columns: 1fr; gap: .15rem; } }
@@ -118,9 +126,28 @@
         <h2 id="administrations-title">Medication administrations</h2>
         <ul id="administrations" class="result-list"><li>Loading…</li></ul>
       </section>
+      <section class="results" aria-labelledby="devices-title">
+        <h2 id="devices-title">Medical devices</h2>
+        <ul id="devices" class="result-list"><li>Loading…</li></ul>
+      </section>
+      <section class="results" aria-labelledby="device-use-title">
+        <h2 id="device-use-title">Device use</h2>
+        <ul id="device-use" class="result-list"><li>Loading…</li></ul>
+      </section>
       <section class="results" aria-labelledby="nutrition-title">
         <h2 id="nutrition-title">Nutrition orders</h2>
         <ul id="nutrition" class="result-list"><li>Loading…</li></ul>
+      </section>
+
+      <section class="share-area" aria-labelledby="share-title">
+        <h2 id="share-title">Create a secure share link</h2>
+        <p class="share-note">Create an encrypted copy of this record and a QR code for a trusted person. Anyone with the link may be able to view the shared record, so share it carefully.</p>
+        <p><button id="create-link" type="button">Create secure QR link</button></p>
+        <p id="share-status" role="status" aria-live="polite"></p>
+        <p><a id="share-url" href="#" target="_blank" rel="noopener noreferrer" hidden>Open secure patient record</a></p>
+        <label id="share-link-label" for="share-link" hidden>Secure link (copy to share)</label>
+        <textarea id="share-link" hidden readonly></textarea>
+        <div id="qr" hidden aria-label="QR code for the secure patient record"></div>
       </section>
 
       <footer><a href="./" id="sign-out">Sign out</a></footer>
@@ -129,6 +156,7 @@
   <script>
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
+    var patientRecordData = null;
 
     // This waits for SMART authorization, then requests the signed-in Patient and observations; students should see identity first and either results, an empty state, or a readable error.
     function startPatientRecord() {
@@ -178,6 +206,7 @@
           });
         }));
         return Promise.all(requests).then(function (sections) {
+          patientRecordData = { patient: patient, sections: sections };
           document.getElementById("loading").hidden = true;
           if (sections.some(function (section) { return section.failed; })) {
             showError("Some patient information could not be loaded. Other available sections are still shown.");
@@ -771,6 +800,177 @@
       node.hidden = false;
       node.textContent = message;
     }
+
+    // This creates a local FHIR document from the Patient and successfully loaded sections; students should see data prepared for secure sharing without changing the server record.
+    function createDocumentBundle(data) {
+      var groups = [
+        { title: "Problems", code: "11450-4", keys: ["conditions"] },
+        { title: "Allergies and intolerances", code: "48765-2", keys: ["allergies"] },
+        { title: "Medications", code: "10160-0", keys: ["medications", "administrations"] },
+        { title: "Immunizations", code: "11369-6", keys: ["immunizations"] },
+        { title: "Recent results", code: "30954-2", keys: ["observations"] },
+        { title: "Goals", keys: ["goals"] },
+        { title: "Medical devices", keys: ["devices", "device-use"] },
+        { title: "Nutrition orders", keys: ["nutrition"] },
+        { title: "Insurance coverage", keys: ["coverage"] }
+      ];
+      var originalResources = [data.patient];
+      (data.sections || []).forEach(function (section) {
+        if (!section.failed) originalResources = originalResources.concat(section.items || []);
+      });
+      var prepared = originalResources.filter(Boolean).map(function (resource) {
+        var clone = JSON.parse(JSON.stringify(resource));
+        var fullUrl = "urn:uuid:" + crypto.randomUUID();
+        var oldReference = resource.resourceType + "/" + resource.id;
+        clone.id = fullUrl.slice("urn:uuid:".length);
+        return { original: resource, resource: clone, fullUrl: fullUrl, oldReference: oldReference };
+      });
+      var referenceMap = {};
+      prepared.forEach(function (item) {
+        if (item.original.id) referenceMap[item.oldReference] = item.fullUrl;
+      });
+      prepared.forEach(function (item) { rewriteBundleReferences(item.resource, referenceMap); });
+      var patientEntry = prepared.filter(function (item) { return item.original === data.patient; })[0];
+      var sections = groups.map(function (group) {
+        var selected = [];
+        group.keys.forEach(function (key) {
+          var section = (data.sections || []).filter(function (item) { return item.key === key && !item.failed; })[0];
+          (section && section.items || []).forEach(function (resource) {
+            var entry = prepared.filter(function (item) { return item.original === resource; })[0];
+            if (entry) selected.push({ reference: entry.fullUrl });
+          });
+        });
+        var sectionEntry = { title: group.title };
+        if (group.code) sectionEntry.code = { coding: [{ system: "http://loinc.org", code: group.code, display: group.title }] };
+        if (selected.length) sectionEntry.entry = selected;
+        else sectionEntry.emptyReason = { text: "No information available" };
+        return sectionEntry;
+      });
+      var composition = {
+        resourceType: "Composition",
+        id: crypto.randomUUID(),
+        status: "final",
+        type: { coding: [{ system: "http://loinc.org", code: "60591-5", display: "Patient summary Document" }] },
+        subject: { reference: patientEntry.fullUrl },
+        date: new Date().toISOString(),
+        title: "OneViewGlucose patient record",
+        author: [{ display: "OneViewGlucose" }],
+        section: sections
+      };
+      var compositionEntry = { fullUrl: "urn:uuid:" + composition.id, resource: composition };
+      return {
+        resourceType: "Bundle",
+        type: "document",
+        timestamp: new Date().toISOString(),
+        entry: [compositionEntry].concat(prepared.map(function (item) {
+          return { fullUrl: item.fullUrl, resource: item.resource };
+        }))
+      };
+    }
+
+    // This updates local FHIR references to match the new UUIDs in the share bundle; students should see resource links remain connected inside the shared copy.
+    function rewriteBundleReferences(resource, referenceMap) {
+      Object.keys(resource).forEach(function (key) {
+        var value = resource[key];
+        if (key === "reference" && typeof value === "string" && referenceMap[value]) {
+          resource[key] = referenceMap[value];
+        } else if (Array.isArray(value)) {
+          value.forEach(function (item) {
+            if (item && typeof item === "object") rewriteBundleReferences(item, referenceMap);
+          });
+        } else if (value && typeof value === "object") {
+          rewriteBundleReferences(value, referenceMap);
+        }
+      });
+    }
+
+    // This encrypts the locally loaded patient record and requests temporary storage from the share service; students should see a secure link and QR code to share.
+    async function createHealthLink(data) {
+      var status = document.getElementById("share-status");
+      var button = document.getElementById("create-link");
+      if (!data || !data.patient) throw new Error("Your patient record is not ready to share. Sign in again and try once more.");
+      button.disabled = true;
+      status.textContent = "Preparing and encrypting the patient record…";
+      try {
+        var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+        var bundle = createDocumentBundle(data);
+        var keyBytes = crypto.getRandomValues(new Uint8Array(32));
+        var key = base64url(keyBytes);
+        var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
+          .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
+          .encrypt(keyBytes);
+
+        status.textContent = "Creating a secure share link…";
+        var created = await fetch("https://api.vaxx.link/api/shl", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}"
+        });
+        if (!created.ok) throw new Error("The share service could not create a link (error " + created.status + ").");
+        var shl = await created.json();
+        if (!shl.id || !shl.managementToken) throw new Error("The share service returned an incomplete response.");
+        var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
+          method: "POST",
+          headers: {
+            "content-type": "application/fhir+json",
+            authorization: "Bearer " + shl.managementToken
+          },
+          body: token
+        });
+        if (!uploaded.ok) throw new Error("The encrypted record could not be uploaded (error " + uploaded.status + ").");
+
+        var payload = {
+          url: "https://api.vaxx.link/api/shl/" + shl.id,
+          key: key,
+          label: "OneViewGlucose patient record"
+        };
+        var shlink = "shlink:/" + base64url(JSON.stringify(payload));
+        var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
+        var url = document.getElementById("share-url");
+        url.href = viewer;
+        url.hidden = false;
+        var linkField = document.getElementById("share-link");
+        linkField.value = viewer;
+        linkField.hidden = false;
+        document.getElementById("share-link-label").hidden = false;
+        try {
+          drawQr(viewer);
+          status.textContent = "Your secure link and QR code are ready.";
+        } catch (qrError) {
+          status.textContent = "Your secure link is ready, but the QR code could not load. Copy or open the link above.";
+        }
+      } catch (error) {
+        status.textContent = (error && error.message) || "We could not create the secure link. Please try again.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    // This draws the secure viewer link as a QR code using the QR library; students should see a scannable code or a readable message if the library is unavailable.
+    function drawQr(text) {
+      var holder = document.getElementById("qr");
+      if (typeof QRCode === "undefined") throw new Error("QR code library is unavailable.");
+      holder.hidden = false;
+      holder.textContent = "";
+      new QRCode(holder, {
+        text: text,
+        width: 240,
+        height: 240,
+        correctLevel: QRCode.CorrectLevel.L
+      });
+    }
+
+    // This encodes a string or byte array for the SMART Health Link payload; students should see a link-safe version of the encrypted file key and address.
+    function base64url(value) {
+      var bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      var binary = "";
+      bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
+      return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    }
+
+    document.getElementById("create-link").addEventListener("click", function () {
+      createHealthLink(patientRecordData);
+    });
 
     // This clears local SMART session data and returns to the signed-out page; students should see sign-out continue to work.
     function signOut(event) {
