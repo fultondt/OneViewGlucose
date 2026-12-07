@@ -155,7 +155,7 @@
 
 
       <section class="results" aria-labelledby="conditions-title">
-        <h2 id="conditions-title">Conditions</h2>
+        <h2 id="conditions-title">Active conditions</h2>
         <ul id="conditions" class="result-list"><li>Loading…</li></ul>
       </section>
       <section class="results" aria-labelledby="allergies-title">
@@ -163,16 +163,8 @@
         <ul id="allergies" class="result-list"><li>Loading…</li></ul>
       </section>
       <section class="results" aria-labelledby="medications-title">
-        <h2 id="medications-title">Medications</h2>
+        <h2 id="medications-title">Active medications</h2>
         <ul id="medications" class="result-list"><li>Loading…</li></ul>
-      </section>
-      <section class="results" aria-labelledby="immunizations-title">
-        <h2 id="immunizations-title">Immunizations</h2>
-        <ul id="immunizations" class="result-list"><li>Loading…</li></ul>
-      </section>
-      <section class="results" aria-labelledby="administrations-title">
-        <h2 id="administrations-title">Medication administrations</h2>
-        <ul id="administrations" class="result-list"><li>Loading…</li></ul>
       </section>
       <section class="results" aria-labelledby="nutrition-title">
         <h2 id="nutrition-title">Nutrition orders</h2>
@@ -228,8 +220,6 @@
           { type: "Condition", listId: "conditions" },
           { type: "AllergyIntolerance", listId: "allergies" },
           { type: "MedicationRequest", listId: "medications" },
-          { type: "Immunization", listId: "immunizations" },
-          { type: "MedicationAdministration", listId: "administrations" },
           { type: "Goal", listId: "goals" },
           { type: "NutritionOrder", listId: "nutrition" },
           { type: "Coverage", listId: "coverage" }
@@ -240,6 +230,8 @@
           return { key: "observations", failed: true, items: [] };
         })].concat(types.map(function (item) {
           return searchPatientResource(client, item.type, patientId).then(function (items) {
+            if (item.type === "Condition") items = items.filter(isActiveCondition);
+            if (item.type === "MedicationRequest") items = items.filter(isActiveMedication);
             return { key: item.listId, items: items };
           }).catch(function () {
             return { key: item.listId, failed: true, items: [] };
@@ -262,6 +254,19 @@
       });
     }
 
+    // This reads Condition.clinicalStatus.coding (or its text) and keeps only active problems; students should see conditions the record marks active.
+    function isActiveCondition(resource) {
+      var clinicalStatus = resource && resource.clinicalStatus;
+      var codings = clinicalStatus && Array.isArray(clinicalStatus.coding) ? clinicalStatus.coding : [];
+      return codings.some(function (coding) { return coding && String(coding.code || "").toLowerCase() === "active"; })
+        || String((clinicalStatus && clinicalStatus.text) || "").toLowerCase() === "active";
+    }
+
+    // This reads MedicationRequest.status and keeps only requests marked active; students should see current medications rather than stopped or completed prescriptions.
+    function isActiveMedication(resource) {
+      return String((resource && resource.status) || "").toLowerCase() === "active";
+    }
+
     // This searches only Observation for the authorized patient and the six requested LOINC codes; students should see the newest matching measurement for each requested result.
     function searchObservations(client, patientId) {
       var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7", "2339-0", "2345-7", "41653-7", "14743-9", "4548-4", "29463-7"];
@@ -278,7 +283,7 @@
       });
     }
 
-    // This requests one FHIR resource type for the authorized patient and reads Bundle entries; students should see that patient's conditions, allergies, medicines, immunizations, medication administrations, devices, goals, or nutrition orders.
+    // This requests one FHIR resource type for the authorized patient and reads Bundle entries; students should see that patient's conditions, allergies, medicines, goals, nutrition orders, or coverage.
     function searchPatientResource(client, resourceType, patientId) {
       var query = new URLSearchParams({ patient: patientId, "_count": "100" });
       return client.request(resourceType + "?" + query.toString()).then(function (bundle) {
@@ -301,15 +306,6 @@
           || (resource.medicationReference && resource.medicationReference.display)
           || "Medication";
       }
-      if (resource.resourceType === "MedicationAdministration") {
-        label = formatCode(resource.medicationCodeableConcept)
-          || (resource.medicationReference && resource.medicationReference.display)
-          || "Medication";
-        if (resource.dosage && resource.dosage.dose && resource.dosage.dose.value != null) {
-          extra.push("Dose: " + resource.dosage.dose.value + (resource.dosage.dose.unit ? " " + resource.dosage.dose.unit : ""));
-        }
-      }
-      if (resource.resourceType === "Immunization") label = formatCode(resource.vaccineCode) || "Immunization";
       if (resource.resourceType === "Goal") {
         label = formatCode(resource.description) || "Patient goal";
         (resource.target || []).forEach(function (target) {
@@ -843,8 +839,7 @@
         { title: "Patient details and contacts", patientDetails: true, keys: ["patient"] },
         { title: "Problems", code: "11450-4", keys: ["conditions"] },
         { title: "Allergies and intolerances", code: "48765-2", keys: ["allergies"] },
-        { title: "Medications", code: "10160-0", keys: ["medications", "administrations"] },
-        { title: "Immunizations", code: "11369-6", keys: ["immunizations"] },
+        { title: "Active medications", code: "10160-0", keys: ["medications"] },
         { title: "Recent results", code: "30954-2", keys: ["observations"] },
         { title: "Goals", keys: ["goals"] },
         { title: "Nutrition orders", keys: ["nutrition"] },
