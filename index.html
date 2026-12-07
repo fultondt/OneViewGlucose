@@ -90,16 +90,74 @@
         <h2 id="contacts-title">Emergency and other contacts</h2>
         <p class="detail">Contact details shown here come from the patient record.</p>
         <ul id="patient-contacts" class="result-list"><li>Loading…</li></ul>
+        <div class="entry-actions">
+          <button id="toggle-contact-form" type="button" aria-expanded="false" aria-controls="contact-form">Add emergency contact</button>
+        </div>
+        <form id="contact-form" class="entry-form" hidden>
+          <div class="entry-fields">
+            <div class="entry-field"><label for="contact-name">Contact name</label><input id="contact-name" name="name" autocomplete="name" required></div>
+            <div class="entry-field"><label for="contact-relationship">Relationship</label><input id="contact-relationship" name="relationship" placeholder="For example, spouse or caregiver" required></div>
+            <div class="entry-field"><label for="contact-phone">Phone</label><input id="contact-phone" name="phone" type="tel" autocomplete="tel" required></div>
+            <div class="entry-field"><label for="contact-email">Email (optional)</label><input id="contact-email" name="email" type="email" autocomplete="email"></div>
+            <div class="entry-field"><label for="contact-address">Address (optional)</label><input id="contact-address" name="address" autocomplete="street-address"></div>
+          </div>
+          <div class="entry-actions">
+            <button id="save-contact" type="submit">Save contact</button>
+            <button id="cancel-contact" class="secondary" type="button">Cancel</button>
+          </div>
+          <p id="contact-status" role="status" aria-live="polite"></p>
+        </form>
       </section>
       <section class="results" aria-labelledby="coverage-title">
         <h2 id="coverage-title">Insurance coverage</h2>
         <ul id="coverage" class="result-list"><li>Loading…</li></ul>
+        <div class="entry-actions">
+          <button id="toggle-insurance-form" type="button" aria-expanded="false" aria-controls="insurance-form">Add insurance</button>
+        </div>
+        <form id="insurance-form" class="entry-form" hidden>
+          <div class="entry-fields">
+            <div class="entry-field"><label for="insurance-company">Insurance company</label><input id="insurance-company" name="company" required></div>
+            <div class="entry-field"><label for="insurance-member-id">Member ID</label><input id="insurance-member-id" name="memberId" required></div>
+            <div class="entry-field"><label for="insurance-plan">Plan name (optional)</label><input id="insurance-plan" name="plan"></div>
+            <div class="entry-field"><label for="insurance-relationship">Policy holder relationship</label><select id="insurance-relationship" name="relationship"><option value="self">Self</option><option value="spouse">Spouse</option><option value="child">Child</option><option value="other">Other</option></select></div>
+          </div>
+          <div class="entry-actions">
+            <button id="save-insurance" type="submit">Save insurance</button>
+            <button id="cancel-insurance" class="secondary" type="button">Cancel</button>
+          </div>
+          <p id="insurance-status" role="status" aria-live="polite"></p>
+        </form>
       </section>
 
       <section class="results" aria-labelledby="results-title">
         <h2 id="results-title">Recent results</h2>
         <p class="metric-help">A1C is a blood test that measures your average blood sugar over about 3 months.</p>
         <p class="metric-help">Enter a reading from a finger-stick glucose meter. The app saves it to the signed-in patient’s record.</p>
+        <p class="metric-help">You can also save a blood pressure reading in mmHg to this patient’s record.</p>
+        <div class="entry-actions">
+          <button id="toggle-bp-form" type="button" aria-expanded="false" aria-controls="bp-form">Add blood pressure</button>
+        </div>
+        <form id="bp-form" class="entry-form" hidden>
+          <div class="entry-fields">
+            <div class="entry-field">
+              <label for="bp-systolic">Systolic (top number), mmHg</label>
+              <input id="bp-systolic" name="systolic" type="number" min="1" max="300" step="1" required inputmode="numeric">
+            </div>
+            <div class="entry-field">
+              <label for="bp-diastolic">Diastolic (bottom number), mmHg</label>
+              <input id="bp-diastolic" name="diastolic" type="number" min="1" max="200" step="1" required inputmode="numeric">
+            </div>
+            <div class="entry-field">
+              <label for="bp-date">Date and time</label>
+              <input id="bp-date" name="date" type="datetime-local" required>
+            </div>
+          </div>
+          <div class="entry-actions">
+            <button id="save-bp" type="submit">Save blood pressure</button>
+            <button id="cancel-bp" class="secondary" type="button">Cancel</button>
+          </div>
+          <p id="bp-status" role="status" aria-live="polite"></p>
+        </form>
         <div class="entry-actions">
           <button id="toggle-glucose-form" type="button" aria-expanded="false" aria-controls="glucose-form">Add a glucose reading</button>
         </div>
@@ -142,7 +200,6 @@
           <article class="metric-card" data-result="Glucose"><h3>Glucose</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-source"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="A1C"><h3>A1C</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-source"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="Blood pressure"><h3>Blood pressure</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
-          <article class="metric-card" data-result="LDL"><h3>LDL cholesterol</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="HDL"><h3>HDL cholesterol</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="Weight"><h3>Weight</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="Height"><h3>Height</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
@@ -269,7 +326,7 @@
 
     // This searches only Observation for the authorized patient and the six requested LOINC codes; students should see the newest matching measurement for each requested result.
     function searchObservations(client, patientId) {
-      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7", "2339-0", "2345-7", "41653-7", "14743-9", "4548-4", "29463-7"];
+      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "2339-0", "2345-7", "41653-7", "14743-9", "4548-4", "29463-7"];
       var query = new URLSearchParams({
         patient: patientId,
         code: codes.map(function (code) { return "http://loinc.org|" + code; }).join(","),
@@ -431,7 +488,7 @@
       return String(Number(numericValue.toFixed(2)));
     }
 
-    // This reads valueQuantity.value and its unit; students should see glucose and A1C precision preserved to two decimals and whole numbers for height, blood pressure, HDL, and LDL.
+    // This reads valueQuantity.value and its unit; students should see glucose and A1C precision preserved to two decimals and whole numbers for height, blood pressure, HDL, and other integer-valued measures.
     function quantityText(resource, useWholeNumber) {
       var quantity = resource && resource.valueQuantity;
       if (!quantity || quantity.value == null) return resource ? "Not recorded" : "No result recorded";
@@ -487,7 +544,6 @@
       var definitions = [
         { label: "Glucose", codes: ["2339-0", "2345-7", "41653-7", "14743-9"], wholeNumber: false },
         { label: "A1C", codes: ["4548-4"], wholeNumber: false },
-        { label: "LDL", codes: ["13457-7"], wholeNumber: true },
         { label: "HDL", codes: ["2085-9"], wholeNumber: true },
         { label: "Weight", codes: ["29463-7"], wholeNumber: false },
         { label: "Height", codes: ["8302-2"], wholeNumber: true }
@@ -1130,7 +1186,151 @@
       document.getElementById("glucose-status").textContent = "";
     }
 
+    // This sets a date-and-time field to the current local time; students should see a ready-to-edit timestamp for a blood pressure reading.
+    function setBpDateTimeNow() {
+      var now = new Date();
+      document.getElementById("bp-date").value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    }
+
+    // This saves a blood pressure Observation for the signed-in patient and reads the entered top and bottom numbers and date; students should see the new reading in Recent results.
+    function saveBloodPressure(event) {
+      event.preventDefault();
+      var form = document.getElementById("bp-form");
+      if (!form.reportValidity()) return;
+      var status = document.getElementById("bp-status");
+      var button = document.getElementById("save-bp");
+      if (!authorizedClient || !patientRecordData || !patientRecordData.patient) {
+        status.textContent = "Your patient record is not ready. Sign in again and try once more.";
+        return;
+      }
+      var observation = {
+        resourceType: "Observation",
+        status: "final",
+        code: { coding: [{ system: "http://loinc.org", code: "85354-9", display: "Blood pressure panel" }] },
+        subject: { reference: "Patient/" + authorizedClient.patient.id },
+        performer: [{ reference: "Patient/" + authorizedClient.patient.id }],
+        effectiveDateTime: new Date(document.getElementById("bp-date").value).toISOString(),
+        component: [
+          { code: { coding: [{ system: "http://loinc.org", code: "8480-6", display: "Systolic blood pressure" }] }, valueQuantity: { value: Number(document.getElementById("bp-systolic").value), unit: "mmHg", system: "http://unitsofmeasure.org", code: "mm[Hg]" } },
+          { code: { coding: [{ system: "http://loinc.org", code: "8462-4", display: "Diastolic blood pressure" }] }, valueQuantity: { value: Number(document.getElementById("bp-diastolic").value), unit: "mmHg", system: "http://unitsofmeasure.org", code: "mm[Hg]" } }
+        ]
+      };
+      status.textContent = "Saving blood pressure…";
+      button.disabled = true;
+      authorizedClient.create(observation).then(function (saved) {
+        var section = (patientRecordData.sections || []).filter(function (item) { return item.key === "observations"; })[0];
+        if (section) {
+          section.items.unshift(saved || observation);
+          section.failed = false;
+        }
+        renderResults(section ? section.items : [saved || observation], false);
+        form.reset();
+        setBpDateTimeNow();
+        status.textContent = "Blood pressure saved to the patient record.";
+      }).catch(function () {
+        status.textContent = "We could not save this blood pressure. Sign in again with the required permission, then try again.";
+      }).finally(function () { button.disabled = false; });
+    }
+
+    // This adds the entered emergency contact to Patient.contact and updates the signed-in Patient; students should see the saved name and phone in the contacts list.
+    function saveEmergencyContact(event) {
+      event.preventDefault();
+      var form = document.getElementById("contact-form");
+      if (!form.reportValidity()) return;
+      var status = document.getElementById("contact-status");
+      var button = document.getElementById("save-contact");
+      var patient = patientRecordData && patientRecordData.patient;
+      if (!authorizedClient || !patient) {
+        status.textContent = "Your patient record is not ready. Sign in again and try once more.";
+        return;
+      }
+      var contact = {
+        name: { text: document.getElementById("contact-name").value.trim() },
+        relationship: [{ text: document.getElementById("contact-relationship").value.trim() }],
+        telecom: [{ system: "phone", value: document.getElementById("contact-phone").value.trim(), use: "mobile" }]
+      };
+      var email = document.getElementById("contact-email").value.trim();
+      var address = document.getElementById("contact-address").value.trim();
+      if (email) contact.telecom.push({ system: "email", value: email });
+      if (address) contact.address = { text: address };
+      var updatedPatient = JSON.parse(JSON.stringify(patient));
+      updatedPatient.contact = (Array.isArray(updatedPatient.contact) ? updatedPatient.contact : []).concat([contact]);
+      status.textContent = "Saving emergency contact…";
+      button.disabled = true;
+      authorizedClient.update(updatedPatient).then(function (saved) {
+        patientRecordData.patient = saved || updatedPatient;
+        renderPatientContacts(patientRecordData.patient.contact);
+        form.reset();
+        status.textContent = "Emergency contact saved to the patient record.";
+      }).catch(function () {
+        status.textContent = "We could not save this contact. Check that the sandbox allows Patient updates, then try again.";
+      }).finally(function () { button.disabled = false; });
+    }
+
+    // This creates an active Coverage resource for the signed-in patient and reads the insurer, member ID, plan, and relationship fields; students should see the saved insurance in its list.
+    function saveInsurance(event) {
+      event.preventDefault();
+      var form = document.getElementById("insurance-form");
+      if (!form.reportValidity()) return;
+      var status = document.getElementById("insurance-status");
+      var button = document.getElementById("save-insurance");
+      if (!authorizedClient || !patientRecordData || !patientRecordData.patient) {
+        status.textContent = "Your patient record is not ready. Sign in again and try once more.";
+        return;
+      }
+      var relationship = document.getElementById("insurance-relationship").value;
+      var coverage = {
+        resourceType: "Coverage",
+        status: "active",
+        beneficiary: { reference: "Patient/" + authorizedClient.patient.id },
+        subscriber: { reference: "Patient/" + authorizedClient.patient.id },
+        relationship: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/subscriber-relationship", code: relationship }], text: relationship },
+        subscriberId: document.getElementById("insurance-member-id").value.trim(),
+        payor: [{ display: document.getElementById("insurance-company").value.trim() }]
+      };
+      var plan = document.getElementById("insurance-plan").value.trim();
+      if (plan) coverage.type = { text: plan };
+      status.textContent = "Saving insurance…";
+      button.disabled = true;
+      authorizedClient.create(coverage).then(function (saved) {
+        var section = (patientRecordData.sections || []).filter(function (item) { return item.key === "coverage"; })[0];
+        if (section) section.items.unshift(saved || coverage);
+        else patientRecordData.sections.push({ key: "coverage", items: [saved || coverage] });
+        renderResourceList("coverage", section ? section.items : [saved || coverage], false);
+        form.reset();
+        status.textContent = "Insurance saved to the patient record.";
+      }).catch(function () {
+        status.textContent = "We could not save this insurance. Check that the sandbox allows Coverage creation, then try again.";
+      }).finally(function () { button.disabled = false; });
+    }
+
+    // This expands or closes an entry form and keeps its button's accessibility state in sync; students should see the selected form when they choose an add option.
+    function toggleEntryForm(buttonId, formId, focusId) {
+      var form = document.getElementById(formId);
+      var button = document.getElementById(buttonId);
+      form.hidden = !form.hidden;
+      button.setAttribute("aria-expanded", String(!form.hidden));
+      if (!form.hidden && focusId) document.getElementById(focusId).focus();
+    }
+
+    // This closes a form and clears its fields without saving; students should see no record change until they press Save.
+    function cancelEntryForm(formId, toggleId) {
+      document.getElementById(formId).reset();
+      document.getElementById(formId).hidden = true;
+      document.getElementById(toggleId).setAttribute("aria-expanded", "false");
+    }
+
     document.getElementById("toggle-glucose-form").addEventListener("click", toggleGlucoseForm);
+    document.getElementById("bp-form").addEventListener("submit", saveBloodPressure);
+    document.getElementById("toggle-bp-form").addEventListener("click", function () { toggleEntryForm("toggle-bp-form", "bp-form", "bp-systolic"); });
+    document.getElementById("cancel-bp").addEventListener("click", function () { cancelEntryForm("bp-form", "toggle-bp-form"); });
+    document.getElementById("contact-form").addEventListener("submit", saveEmergencyContact);
+    document.getElementById("toggle-contact-form").addEventListener("click", function () { toggleEntryForm("toggle-contact-form", "contact-form", "contact-name"); });
+    document.getElementById("cancel-contact").addEventListener("click", function () { cancelEntryForm("contact-form", "toggle-contact-form"); });
+    document.getElementById("insurance-form").addEventListener("submit", saveInsurance);
+    document.getElementById("toggle-insurance-form").addEventListener("click", function () { toggleEntryForm("toggle-insurance-form", "insurance-form", "insurance-company"); });
+    document.getElementById("cancel-insurance").addEventListener("click", function () { cancelEntryForm("insurance-form", "toggle-insurance-form"); });
+    setBpDateTimeNow();
     document.getElementById("glucose-form").addEventListener("submit", saveGlucoseReading);
     document.getElementById("cancel-glucose").addEventListener("click", cancelGlucoseReading);
     setGlucoseDateTimeNow();
