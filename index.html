@@ -804,6 +804,7 @@
     // This creates a local FHIR document from the Patient and successfully loaded sections; students should see data prepared for secure sharing without changing the server record.
     function createDocumentBundle(data) {
       var groups = [
+        { title: "Patient details and contacts", patientDetails: true, keys: ["patient"] },
         { title: "Problems", code: "11450-4", keys: ["conditions"] },
         { title: "Allergies and intolerances", code: "48765-2", keys: ["allergies"] },
         { title: "Medications", code: "10160-0", keys: ["medications", "administrations"] },
@@ -834,6 +835,10 @@
       var sections = groups.map(function (group) {
         var selected = [];
         group.keys.forEach(function (key) {
+          if (key === "patient") {
+            selected.push({ reference: patientEntry.fullUrl });
+            return;
+          }
           var section = (data.sections || []).filter(function (item) { return item.key === key && !item.failed; })[0];
           (section && section.items || []).forEach(function (resource) {
             var entry = prepared.filter(function (item) { return item.original === resource; })[0];
@@ -842,6 +847,7 @@
         });
         var sectionEntry = { title: group.title };
         if (group.code) sectionEntry.code = { coding: [{ system: "http://loinc.org", code: group.code, display: group.title }] };
+        if (group.patientDetails) sectionEntry.text = { status: "generated", div: createPatientContactNarrative(data.patient) };
         if (selected.length) sectionEntry.entry = selected;
         else sectionEntry.emptyReason = { text: "No information available" };
         return sectionEntry;
@@ -866,6 +872,39 @@
           return { fullUrl: item.fullUrl, resource: item.resource };
         }))
       };
+    }
+
+    // This reads Patient address and phone fields plus Patient.contact names, relationships, addresses, and phone/email; students should see these details in the shared document.
+    function createPatientContactNarrative(patient) {
+      var lines = [
+        "Patient: " + formatName(patient),
+        "Address: " + formatAddress(patient.address)
+      ];
+      var patientPhones = (patient.telecom || []).filter(function (point) { return point.system === "phone" && point.value; }).map(function (point) { return point.value; });
+      var patientEmails = (patient.telecom || []).filter(function (point) { return point.system === "email" && point.value; }).map(function (point) { return point.value; });
+      lines.push("Patient phone: " + (patientPhones.join(", ") || "Not recorded"));
+      if (patientEmails.length) lines.push("Patient email: " + patientEmails.join(", "));
+      var contacts = Array.isArray(patient.contact) ? patient.contact.filter(Boolean) : [];
+      if (!contacts.length) lines.push("Emergency contact: Not recorded");
+      contacts.forEach(function (contact) {
+        var contactName = contact.name ? formatName({ name: [contact.name] }) : (contact.organization && contact.organization.display) || "Contact";
+        var relationship = (contact.relationship || []).map(formatCode).filter(Boolean).join(", ");
+        lines.push((relationship ? relationship + ": " : "Contact: ") + contactName);
+        if (contact.address) lines.push("Contact address: " + formatAddress([contact.address]));
+        (contact.telecom || []).forEach(function (point) {
+          if (point && point.value && (point.system === "phone" || point.system === "email")) {
+            lines.push((point.system === "phone" ? "Contact phone: " : "Contact email: ") + point.value);
+          }
+        });
+      });
+      return '<div xmlns="http://www.w3.org/1999/xhtml">' + lines.map(function (line) {
+        return "<p>" + escapeNarrativeText(line) + "</p>";
+      }).join("") + "</div>";
+    }
+
+    // This escapes text for the FHIR narrative XHTML; students should see contact details as text without breaking the shared document.
+    function escapeNarrativeText(value) {
+      return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     }
 
     // This updates local FHIR references to match the new UUIDs in the share bundle; students should see resource links remain connected inside the shared copy.
