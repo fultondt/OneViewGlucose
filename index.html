@@ -27,7 +27,16 @@
     .result-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #d7dde5; }
     .result-list li { padding: .9rem 0; border-bottom: 1px solid #d7dde5; }
     .metric-card h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
-    .metric-help, .metric-date, .trend-note, .trend-summary { margin: .25rem 0; color: #46515d; font-size: .9rem; }
+    .metric-help, .metric-date, .metric-source, .trend-note, .trend-summary { margin: .25rem 0; color: #46515d; font-size: .9rem; }
+    .entry-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+    .entry-form { display: grid; gap: .75rem; margin: .75rem 0 1rem; padding: 1rem; border: 1px solid #c8d0da; border-radius: .65rem; background: #f8fbfd; }
+    .entry-form[hidden], .share-area [hidden] { display: none !important; }
+    .entry-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+    .entry-field label { display: block; margin-bottom: .2rem; font-weight: 650; }
+    .entry-field input, .entry-field select { width: 100%; min-height: 2.6rem; padding: .4rem; font: inherit; }
+    .entry-form button, .entry-actions button { padding: .55rem .9rem; border: 0; border-radius: .4rem; background: #075b91; color: #fff; font: inherit; cursor: pointer; }
+    .entry-form button[type="button"], .entry-actions button.secondary { border: 1px solid #075b91; color: #075b91; background: #fff; }
+    #glucose-status { min-height: 1.5em; }
     .metric-value { margin: .25rem 0; font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
     .trend-visual { display: block; width: 100%; height: auto; margin-top: .5rem; }
     .trend-line { fill: none; stroke: #075b91; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
@@ -90,13 +99,52 @@
       <section class="results" aria-labelledby="results-title">
         <h2 id="results-title">Recent results</h2>
         <p class="metric-help">A1C is a blood test that measures your average blood sugar over about 3 months.</p>
+        <p class="metric-help">Enter a reading from a finger-stick glucose meter. The app saves it to the signed-in patient’s record.</p>
+        <div class="entry-actions">
+          <button id="toggle-glucose-form" type="button" aria-expanded="false" aria-controls="glucose-form">Add a glucose reading</button>
+        </div>
+        <form id="glucose-form" class="entry-form" hidden>
+          <div class="entry-fields">
+            <div class="entry-field">
+              <label for="glucose-value">Glucose value</label>
+              <input id="glucose-value" name="value" type="number" min="0" step="0.01" required inputmode="decimal">
+            </div>
+            <div class="entry-field">
+              <label for="glucose-unit">Unit</label>
+              <select id="glucose-unit" name="unit">
+                <option value="mg/dL">mg/dL</option>
+                <option value="mmol/L">mmol/L</option>
+              </select>
+            </div>
+            <div class="entry-field">
+              <label for="glucose-date">Date and time</label>
+              <input id="glucose-date" name="date" type="datetime-local" required>
+            </div>
+            <div class="entry-field">
+              <label for="glucose-context">When was it taken? (optional)</label>
+              <select id="glucose-context" name="context">
+                <option value="">Not specified</option>
+                <option value="Fasting">Fasting</option>
+                <option value="Before a meal">Before a meal</option>
+                <option value="After a meal">After a meal</option>
+                <option value="Bedtime">Bedtime</option>
+              </select>
+            </div>
+          </div>
+          <div class="entry-actions">
+            <button id="save-glucose" type="submit">Save reading</button>
+            <button id="cancel-glucose" class="secondary" type="button">Cancel</button>
+          </div>
+          <p id="glucose-status" role="status" aria-live="polite"></p>
+        </form>
         <p id="empty-state" class="status" hidden>No results are recorded for these measures yet.</p>
         <div id="results" class="result-grid">
-          <article class="metric-card" data-result="Glucose"><h3>Glucose</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
-          <article class="metric-card" data-result="A1C"><h3>A1C</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="Glucose"><h3>Glucose</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-source"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="A1C"><h3>A1C</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-source"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="Blood pressure"><h3>Blood pressure</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="LDL"><h3>LDL cholesterol</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="HDL"><h3>HDL cholesterol</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="Weight"><h3>Weight</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="Height"><h3>Height</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
         </div>
       </section>
@@ -149,11 +197,13 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var patientRecordData = null;
+    var authorizedClient = null;
 
     // This waits for SMART authorization, then requests the signed-in Patient and observations; students should see identity first and either results, an empty state, or a readable error.
     function startPatientRecord() {
       FHIR.oauth2.ready()
         .then(function (client) {
+          authorizedClient = client;
           document.getElementById("signed-out").hidden = true;
           document.getElementById("record").hidden = false;
           return loadPatientRecord(client);
@@ -214,7 +264,7 @@
 
     // This searches only Observation for the authorized patient and the six requested LOINC codes; students should see the newest matching measurement for each requested result.
     function searchObservations(client, patientId) {
-      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7", "2339-0", "2345-7", "4548-4"];
+      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7", "2339-0", "2345-7", "41653-7", "14743-9", "4548-4", "29463-7"];
       var query = new URLSearchParams({
         patient: patientId,
         code: codes.map(function (code) { return "http://loinc.org|" + code; }).join(","),
@@ -439,10 +489,11 @@
     // This selects the newest matching Observation by LOINC code and reads its quantity and date; students should see glucose, A1C, cholesterol, height, and blood pressure cards.
     function renderResults(observations, searchFailed) {
       var definitions = [
-        { label: "Glucose", codes: ["2339-0", "2345-7"], wholeNumber: false },
+        { label: "Glucose", codes: ["2339-0", "2345-7", "41653-7", "14743-9"], wholeNumber: false },
         { label: "A1C", codes: ["4548-4"], wholeNumber: false },
         { label: "LDL", codes: ["13457-7"], wholeNumber: true },
         { label: "HDL", codes: ["2085-9"], wholeNumber: true },
+        { label: "Weight", codes: ["29463-7"], wholeNumber: false },
         { label: "Height", codes: ["8302-2"], wholeNumber: true }
       ];
       document.getElementById("empty-state").hidden = observations.length > 0 || searchFailed;
@@ -451,7 +502,8 @@
           return definition.codes.some(function (code) { return hasLoincCode(item, code); });
         });
         var resource = latestObservation(matching);
-        setResult(definition.label, quantityText(resource, definition.wholeNumber), resultDate(resource), matching, definition.wholeNumber);
+        var source = definition.label === "Glucose" && resource && (hasLoincCode(resource, "41653-7") || hasLoincCode(resource, "14743-9")) ? "Entered through this app" : "";
+        setResult(definition.label, quantityText(resource, definition.wholeNumber), resultDate(resource), matching, definition.wholeNumber, source);
       });
       var pressureItems = observations.filter(function (item) {
         return hasLoincCode(item, "85354-9") || hasLoincCode(item, "8480-6") || hasLoincCode(item, "8462-4");
@@ -586,11 +638,13 @@
     }
 
     // This updates one result card and its date and trend; students should see the latest number, unit, date, and a simple chart when multiple readings exist.
-    function setResult(label, value, date, readings, wholeNumber) {
+    function setResult(label, value, date, readings, wholeNumber, source) {
       var card = document.querySelector('[data-result="' + label + '"]');
       if (!card) return;
       card.querySelector(".metric-value").textContent = value;
       card.querySelector(".metric-date").textContent = date ? "Most recent result: " + date : "";
+      var sourceNode = card.querySelector(".metric-source");
+      if (sourceNode) sourceNode.textContent = source || "";
       renderTrend(card.querySelector(".trend"), readings || [], label, wholeNumber);
     }
 
@@ -987,6 +1041,104 @@
       bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
       return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     }
+
+    // This sets the glucose date and time to the patient's local current time; students should see a sensible default they can change.
+    function setGlucoseDateTimeNow() {
+      var now = new Date();
+      var localNow = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      document.getElementById("glucose-date").value = localNow;
+    }
+
+    // This opens the glucose entry form and sets its accessible expanded state; students should see the value, unit, date, and optional meal context fields.
+    function toggleGlucoseForm() {
+      var form = document.getElementById("glucose-form");
+      var toggle = document.getElementById("toggle-glucose-form");
+      form.hidden = !form.hidden;
+      toggle.setAttribute("aria-expanded", String(!form.hidden));
+      if (!form.hidden) document.getElementById("glucose-value").focus();
+    }
+
+    // This creates one Observation for the signed-in patient from the entered value, unit, date, and optional meal context; students should see it in Recent results after the server saves it.
+    function saveGlucoseReading(event) {
+      event.preventDefault();
+      var form = document.getElementById("glucose-form");
+      if (!form.reportValidity()) return;
+      var status = document.getElementById("glucose-status");
+      var saveButton = document.getElementById("save-glucose");
+      if (!authorizedClient || !patientRecordData || !patientRecordData.patient) {
+        status.textContent = "Your patient record is not ready. Sign in again and try once more.";
+        return;
+      }
+      var unit = document.getElementById("glucose-unit").value;
+      var context = document.getElementById("glucose-context").value;
+      var observation = {
+        resourceType: "Observation",
+        status: "final",
+        code: {
+          coding: [{
+            system: "http://loinc.org",
+            code: unit === "mmol/L" ? "14743-9" : "41653-7",
+            display: unit === "mmol/L" ? "Glucose [Moles/volume] in Capillary blood by Glucometer" : "Glucose [Mass/volume] in Capillary blood by Glucometer"
+          }]
+        },
+        subject: { reference: "Patient/" + authorizedClient.patient.id },
+        performer: [{ reference: "Patient/" + authorizedClient.patient.id }],
+        effectiveDateTime: new Date(document.getElementById("glucose-date").value).toISOString(),
+        valueQuantity: {
+          value: Number(document.getElementById("glucose-value").value),
+          unit: unit,
+          system: "http://unitsofmeasure.org",
+          code: unit
+        }
+      };
+      if (context) observation.note = [{ text: "Meal context: " + context }];
+      status.textContent = "Saving your glucose reading…";
+      saveButton.disabled = true;
+      authorizedClient.create(observation).then(function (saved) {
+        var sections = patientRecordData.sections || [];
+        var observationSection = sections.filter(function (section) { return section.key === "observations"; })[0];
+        var visibleItems = observationSection && observationSection.items ? observationSection.items.slice() : [];
+        if (saved && saved.resourceType === "Observation") visibleItems.unshift(saved);
+        else visibleItems.unshift(observation);
+        if (observationSection) {
+          observationSection.items = visibleItems;
+          observationSection.failed = false;
+        } else {
+          sections.push({ key: "observations", items: visibleItems });
+          patientRecordData.sections = sections;
+        }
+        renderResults(visibleItems, false);
+        form.reset();
+        setGlucoseDateTimeNow();
+        document.getElementById("glucose-context").value = "";
+        status.textContent = "Reading saved. It is labeled “Entered through this app.”";
+        searchObservations(authorizedClient, authorizedClient.patient.id).then(function (refreshed) {
+          if (observationSection) observationSection.items = refreshed;
+          renderResults(refreshed, false);
+        }).catch(function () {
+          status.textContent = "Reading saved. Refresh or sign in again to confirm it appears in the record.";
+        });
+      }).catch(function () {
+        status.textContent = "We could not save this reading. Sign in again with the new permission, and check that the sandbox allows adding observations.";
+      }).finally(function () {
+        saveButton.disabled = false;
+      });
+    }
+
+    // This closes the entry form without saving anything; students should see the form close and no Observation be created.
+    function cancelGlucoseReading() {
+      var form = document.getElementById("glucose-form");
+      form.reset();
+      setGlucoseDateTimeNow();
+      form.hidden = true;
+      document.getElementById("toggle-glucose-form").setAttribute("aria-expanded", "false");
+      document.getElementById("glucose-status").textContent = "";
+    }
+
+    document.getElementById("toggle-glucose-form").addEventListener("click", toggleGlucoseForm);
+    document.getElementById("glucose-form").addEventListener("submit", saveGlucoseReading);
+    document.getElementById("cancel-glucose").addEventListener("click", cancelGlucoseReading);
+    setGlucoseDateTimeNow();
 
     document.getElementById("create-link").addEventListener("click", function () {
       createHealthLink(patientRecordData);
