@@ -40,6 +40,7 @@
     .identity-field dt { color: var(--muted); font-size: .9rem; font-weight: 650; }
     .identity-field dd { margin: .12rem 0 0; overflow-wrap: anywhere; font-weight: 550; }
     .results { margin-top: 1rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: .8rem; background: #fbfdff; }
+    .contact-insurance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
     .result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
     .metric-card { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #fff; }
     .metric-card h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
@@ -82,7 +83,10 @@
     #qr { width: fit-content; max-width: 100%; margin-top: .75rem; padding: .5rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; }
     #qr img, #qr canvas { display: block; max-width: 100%; height: auto; }
     a { color: #064f91; text-underline-offset: .15em; }
-    @media (max-width: 50rem) { .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 50rem) {
+      .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .contact-insurance-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 36rem) {
       body { padding: .65rem; }
       .brand { gap: .65rem; }
@@ -122,48 +126,50 @@
         <h2 id="identity-title">Patient</h2>
         <div id="identity" class="identity" aria-live="polite"></div>
       </section>
-      <section class="results" aria-labelledby="contacts-title">
-        <h2 id="contacts-title">Emergency and other contacts</h2>
-        <p class="detail">Contact details shown here come from the patient record.</p>
-        <ul id="patient-contacts" class="result-list"><li>Loading…</li></ul>
-        <div class="entry-actions">
-          <button id="toggle-contact-form" type="button" aria-expanded="false" aria-controls="contact-form">Add emergency contact</button>
-        </div>
-        <form id="contact-form" class="entry-form" hidden>
-          <div class="entry-fields">
-            <div class="entry-field"><label for="contact-name">Contact name</label><input id="contact-name" name="name" autocomplete="name" required></div>
-            <div class="entry-field"><label for="contact-relationship">Relationship</label><input id="contact-relationship" name="relationship" placeholder="For example, spouse or caregiver" required></div>
-            <div class="entry-field"><label for="contact-phone">Phone</label><input id="contact-phone" name="phone" type="tel" autocomplete="tel" required></div>
-            <div class="entry-field"><label for="contact-email">Email (optional)</label><input id="contact-email" name="email" type="email" autocomplete="email"></div>
-            <div class="entry-field"><label for="contact-address">Address (optional)</label><input id="contact-address" name="address" autocomplete="street-address"></div>
-          </div>
-          <div class="entry-actions">
-            <button id="save-contact" type="submit">Save contact</button>
-            <button id="cancel-contact" class="secondary" type="button">Cancel</button>
-          </div>
-          <p id="contact-status" role="status" aria-live="polite"></p>
-        </form>
-      </section>
-      <section class="results" aria-labelledby="coverage-title">
-        <h2 id="coverage-title">Insurance coverage</h2>
-        <ul id="coverage" class="result-list"><li>Loading…</li></ul>
-        <div class="entry-actions">
-          <button id="toggle-insurance-form" type="button" aria-expanded="false" aria-controls="insurance-form">Add insurance</button>
-        </div>
-        <form id="insurance-form" class="entry-form" hidden>
-          <div class="entry-fields">
-            <div class="entry-field"><label for="insurance-company">Insurance company</label><input id="insurance-company" name="company" required></div>
-            <div class="entry-field"><label for="insurance-member-id">Member ID</label><input id="insurance-member-id" name="memberId" required></div>
-            <div class="entry-field"><label for="insurance-plan">Plan name (optional)</label><input id="insurance-plan" name="plan"></div>
-            <div class="entry-field"><label for="insurance-relationship">Policy holder relationship</label><select id="insurance-relationship" name="relationship"><option value="self">Self</option><option value="spouse">Spouse</option><option value="child">Child</option><option value="other">Other</option></select></div>
-          </div>
-          <div class="entry-actions">
-            <button id="save-insurance" type="submit">Save insurance</button>
-            <button id="cancel-insurance" class="secondary" type="button">Cancel</button>
-          </div>
-          <p id="insurance-status" role="status" aria-live="polite"></p>
-        </form>
-      </section>
+      <div class="contact-insurance-grid">
+        <section class="results" aria-labelledby="contacts-title">
+                <h2 id="contacts-title">Emergency and other contacts</h2>
+                <p class="detail">Contact details shown here come from the patient record.</p>
+                <ul id="patient-contacts" class="result-list"><li>Loading…</li></ul>
+                <div class="entry-actions">
+                  <button id="toggle-contact-form" type="button" aria-expanded="false" aria-controls="contact-form">Add emergency contact</button>
+                </div>
+                <form id="contact-form" class="entry-form" hidden>
+                  <div class="entry-fields">
+                    <div class="entry-field"><label for="contact-name">Contact name</label><input id="contact-name" name="name" autocomplete="name" required></div>
+                    <div class="entry-field"><label for="contact-relationship">Relationship</label><input id="contact-relationship" name="relationship" placeholder="For example, spouse or caregiver" required></div>
+                    <div class="entry-field"><label for="contact-phone">Phone</label><input id="contact-phone" name="phone" type="tel" autocomplete="tel" required></div>
+                    <div class="entry-field"><label for="contact-email">Email (optional)</label><input id="contact-email" name="email" type="email" autocomplete="email"></div>
+                    <div class="entry-field"><label for="contact-address">Address (optional)</label><input id="contact-address" name="address" autocomplete="street-address"></div>
+                  </div>
+                  <div class="entry-actions">
+                    <button id="save-contact" type="submit">Save contact</button>
+                    <button id="cancel-contact" class="secondary" type="button">Cancel</button>
+                  </div>
+                  <p id="contact-status" role="status" aria-live="polite"></p>
+                </form>
+              </section>
+              <section class="results" aria-labelledby="coverage-title">
+                <h2 id="coverage-title">Insurance coverage</h2>
+                <ul id="coverage" class="result-list"><li>Loading…</li></ul>
+                <div class="entry-actions">
+                  <button id="toggle-insurance-form" type="button" aria-expanded="false" aria-controls="insurance-form">Add insurance</button>
+                </div>
+                <form id="insurance-form" class="entry-form" hidden>
+                  <div class="entry-fields">
+                    <div class="entry-field"><label for="insurance-company">Insurance company</label><input id="insurance-company" name="company" required></div>
+                    <div class="entry-field"><label for="insurance-member-id">Member ID</label><input id="insurance-member-id" name="memberId" required></div>
+                    <div class="entry-field"><label for="insurance-plan">Plan name (optional)</label><input id="insurance-plan" name="plan"></div>
+                    <div class="entry-field"><label for="insurance-relationship">Policy holder relationship</label><select id="insurance-relationship" name="relationship"><option value="self">Self</option><option value="spouse">Spouse</option><option value="child">Child</option><option value="other">Other</option></select></div>
+                  </div>
+                  <div class="entry-actions">
+                    <button id="save-insurance" type="submit">Save insurance</button>
+                    <button id="cancel-insurance" class="secondary" type="button">Cancel</button>
+                  </div>
+                  <p id="insurance-status" role="status" aria-live="polite"></p>
+                </form>
+              </section>
+      </div>
 
       <section class="results" aria-labelledby="goals-title">
         <h2 id="goals-title">Goals</h2>
