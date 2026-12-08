@@ -135,14 +135,14 @@
         <p class="metric-help">A1C is a blood test that measures your average blood sugar over about 3 months.</p>
         <p class="metric-help">Enter a reading from a finger-stick glucose meter. The app saves it to the signed-in patient’s record.</p>
         <p class="metric-help">You can also save a blood pressure reading in mmHg to this patient’s record.</p>
-        <p class="metric-help">Add your height and weight to calculate BMI. Height is entered in centimeters and weight in kilograms.</p>
+        <p class="metric-help">Add your height and weight to calculate BMI. Height is entered in centimeters and weight in pounds.</p>
         <div class="entry-actions">
           <button id="toggle-body-measurements" type="button" aria-expanded="false" aria-controls="body-measurements-form">Add height and weight</button>
         </div>
         <form id="body-measurements-form" class="entry-form" hidden>
           <div class="entry-fields">
             <div class="entry-field"><label for="height-value">Height (cm)</label><input id="height-value" name="height" type="number" min="30" max="270" step="0.1" required inputmode="decimal"></div>
-            <div class="entry-field"><label for="weight-value">Weight (kg)</label><input id="weight-value" name="weight" type="number" min="1" max="700" step="0.1" required inputmode="decimal"></div>
+            <div class="entry-field"><label for="weight-value">Weight (lb)</label><input id="weight-value" name="weight" type="number" min="2" max="1500" step="0.1" required inputmode="decimal"></div>
             <div class="entry-field"><label for="body-measurements-date">Date and time</label><input id="body-measurements-date" name="date" type="datetime-local" required></div>
           </div>
           <div class="entry-actions">
@@ -1427,7 +1427,7 @@
         code: { coding: [{ system: "http://loinc.org", code: "29463-7", display: "Body weight" }] },
         subject: { reference: patientReference },
         effectiveDateTime: date,
-        valueQuantity: { value: Number(document.getElementById("weight-value").value), unit: "kg", system: "http://unitsofmeasure.org", code: "kg" }
+        valueQuantity: { value: Number(document.getElementById("weight-value").value), unit: "lb", system: "http://unitsofmeasure.org", code: "[lb_av]" }
       };
       status.textContent = "Saving height and weight…";
       button.disabled = true;
