@@ -22,7 +22,7 @@
     .identity-field dt { color: #46515d; font-size: .9rem; font-weight: 650; }
     .identity-field dd { margin: .1rem 0 0; overflow-wrap: anywhere; }
     .results { margin-top: 1.5rem; }
-    .result-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+    .result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
     .metric-card { min-width: 0; padding: 1rem; border: 1px solid #c8d0da; border-radius: .65rem; background: #fff; }
     .result-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #d7dde5; }
     .result-list li { padding: .9rem 0; border-bottom: 1px solid #d7dde5; }
@@ -44,6 +44,7 @@
     .trend-line.diastolic { stroke: #17202a; stroke-dasharray: 6 4; }
     .trend-summary { padding-left: 1.2rem; }
     .result-date { display: block; font-size: .9rem; }
+    @media (max-width: 50rem) { .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 30rem) { .result-grid { grid-template-columns: 1fr; } }
     .status { margin: 1rem 0; padding: .75rem 1rem; border-left: .25rem solid #53677d; background: #edf1f5; }
     .status.error { border-left-color: #982b25; background: #fff0ee; }
