@@ -135,6 +135,22 @@
         <p class="metric-help">A1C is a blood test that measures your average blood sugar over about 3 months.</p>
         <p class="metric-help">Enter a reading from a finger-stick glucose meter. The app saves it to the signed-in patient’s record.</p>
         <p class="metric-help">You can also save a blood pressure reading in mmHg to this patient’s record.</p>
+        <p class="metric-help">Add your height and weight to calculate BMI. Height is entered in centimeters and weight in kilograms.</p>
+        <div class="entry-actions">
+          <button id="toggle-body-measurements" type="button" aria-expanded="false" aria-controls="body-measurements-form">Add height and weight</button>
+        </div>
+        <form id="body-measurements-form" class="entry-form" hidden>
+          <div class="entry-fields">
+            <div class="entry-field"><label for="height-value">Height (cm)</label><input id="height-value" name="height" type="number" min="30" max="270" step="0.1" required inputmode="decimal"></div>
+            <div class="entry-field"><label for="weight-value">Weight (kg)</label><input id="weight-value" name="weight" type="number" min="1" max="700" step="0.1" required inputmode="decimal"></div>
+            <div class="entry-field"><label for="body-measurements-date">Date and time</label><input id="body-measurements-date" name="date" type="datetime-local" required></div>
+          </div>
+          <div class="entry-actions">
+            <button id="save-body-measurements" type="submit">Save height and weight</button>
+            <button id="cancel-body-measurements" class="secondary" type="button">Cancel</button>
+          </div>
+          <p id="body-measurements-status" role="status" aria-live="polite"></p>
+        </form>
         <div class="entry-actions">
           <button id="toggle-bp-form" type="button" aria-expanded="false" aria-controls="bp-form">Add blood pressure</button>
         </div>
@@ -202,8 +218,7 @@
           <article class="metric-card" data-result="A1C"><h3>A1C</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-source"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="Blood pressure"><h3>Blood pressure</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="HDL"><h3>HDL cholesterol</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
-          <article class="metric-card" data-result="Weight"><h3>Weight</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
-          <article class="metric-card" data-result="Height"><h3>Height</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="BMI"><h3>Body mass index (BMI)</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-help">Calculated from your latest recorded height and weight.</p></article>
         </div>
       </section>
       <section class="results" aria-labelledby="goals-title">
@@ -545,9 +560,7 @@
       var definitions = [
         { label: "Glucose", codes: ["2339-0", "2345-7", "41653-7", "14743-9"], wholeNumber: false },
         { label: "A1C", codes: ["4548-4"], wholeNumber: false },
-        { label: "HDL", codes: ["2085-9"], wholeNumber: true },
-        { label: "Weight", codes: ["29463-7"], wholeNumber: false },
-        { label: "Height", codes: ["8302-2"], wholeNumber: true }
+        { label: "HDL", codes: ["2085-9"], wholeNumber: true }
       ];
       document.getElementById("empty-state").hidden = observations.length > 0 || searchFailed;
       definitions.forEach(function (definition) {
@@ -564,6 +577,7 @@
       var bloodPressure = bloodPressureText(observations);
       var hasBloodPressure = pressureItems.length > 0;
       setResult("Blood pressure", hasBloodPressure ? bloodPressure.value : "No result recorded", bloodPressure.date, []);
+      renderBmi(observations, searchFailed);
       var pressureCard = document.querySelector('[data-result="Blood pressure"]');
       renderBloodPressureTrend(pressureCard.querySelector(".trend"), observations);
     }
@@ -1321,7 +1335,130 @@
       document.getElementById(toggleId).setAttribute("aria-expanded", "false");
     }
 
+    // This reads Observation.valueQuantity.value and its unit code; students should get the weight converted to kilograms or see that it cannot be calculated.
+    function quantityInKilograms(resource) {
+      var quantity = resource && resource.valueQuantity;
+      if (!quantity || quantity.value == null) return null;
+      var value = Number(quantity.value);
+      var unit = quantity.code || quantity.unit || "";
+      if (!isFinite(value)) return null;
+      if (unit === "kg" || unit.toLowerCase() === "kg") return value;
+      if (unit === "g" || unit.toLowerCase() === "g") return value / 1000;
+      if (unit === "[lb_av]" || /^(lb|lbs|pound|pounds)$/i.test(unit)) return value * 0.45359237;
+      return null;
+    }
+
+    // This reads Observation.valueQuantity.value and its unit code; students should get the height converted to meters or see that it cannot be calculated.
+    function quantityInMeters(resource) {
+      var quantity = resource && resource.valueQuantity;
+      if (!quantity || quantity.value == null) return null;
+      var value = Number(quantity.value);
+      var unit = quantity.code || quantity.unit || "";
+      if (!isFinite(value)) return null;
+      if (unit === "m") return value;
+      if (unit === "cm") return value / 100;
+      if (unit === "[in_i]" || /^(in|inch|inches)$/i.test(unit)) return value * 0.0254;
+      return null;
+    }
+
+    // This reads the newest height and weight Observations and their valueQuantity fields; students should see a BMI in kg/m², or an explanation when either measurement is missing or uses an unknown unit.
+    function renderBmi(observations, searchFailed) {
+      var card = document.querySelector('[data-result="BMI"]');
+      var valueNode = card.querySelector(".metric-value");
+      var dateNode = card.querySelector(".metric-date");
+      var heights = observations.filter(function (item) { return hasLoincCode(item, "8302-2"); });
+      var weights = observations.filter(function (item) { return hasLoincCode(item, "29463-7"); });
+      var height = latestObservation(heights);
+      var weight = latestObservation(weights);
+      if (searchFailed) {
+        valueNode.textContent = "Could not load measurements";
+        dateNode.textContent = "";
+        return;
+      }
+      var heightMeters = quantityInMeters(height);
+      var weightKg = quantityInKilograms(weight);
+      if (!height || !weight) {
+        valueNode.textContent = "Not recorded";
+        dateNode.textContent = "Add both height and weight to calculate BMI.";
+        return;
+      }
+      if (!heightMeters || !weightKg) {
+        valueNode.textContent = "Cannot calculate";
+        dateNode.textContent = "A measurement uses a unit this page cannot convert.";
+        return;
+      }
+      var bmi = weightKg / (heightMeters * heightMeters);
+      valueNode.textContent = bmi.toFixed(2) + " kg/m²";
+      var heightDate = resultDate(height);
+      var weightDate = resultDate(weight);
+      dateNode.textContent = [heightDate && "Height: " + heightDate, weightDate && "Weight: " + weightDate].filter(Boolean).join(" · ");
+    }
+
+    // This fills the height and weight date field with the current local time; students should see a usable timestamp before saving measurements.
+    function setBodyMeasurementsDateTimeNow() {
+      var now = new Date();
+      document.getElementById("body-measurements-date").value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    }
+
+    // This creates height and weight Observation records for the signed-in patient and reads the entered values and date; students should see the new values used in the BMI calculation.
+    function saveBodyMeasurements(event) {
+      event.preventDefault();
+      var form = document.getElementById("body-measurements-form");
+      if (!form.reportValidity()) return;
+      var status = document.getElementById("body-measurements-status");
+      var button = document.getElementById("save-body-measurements");
+      if (!authorizedClient || !patientRecordData || !patientRecordData.patient) {
+        status.textContent = "Your patient record is not ready. Sign in again and try once more.";
+        return;
+      }
+      var patientReference = "Patient/" + authorizedClient.patient.id;
+      var date = new Date(document.getElementById("body-measurements-date").value).toISOString();
+      var height = {
+        resourceType: "Observation",
+        status: "final",
+        code: { coding: [{ system: "http://loinc.org", code: "8302-2", display: "Body height" }] },
+        subject: { reference: patientReference },
+        effectiveDateTime: date,
+        valueQuantity: { value: Number(document.getElementById("height-value").value), unit: "cm", system: "http://unitsofmeasure.org", code: "cm" }
+      };
+      var weight = {
+        resourceType: "Observation",
+        status: "final",
+        code: { coding: [{ system: "http://loinc.org", code: "29463-7", display: "Body weight" }] },
+        subject: { reference: patientReference },
+        effectiveDateTime: date,
+        valueQuantity: { value: Number(document.getElementById("weight-value").value), unit: "kg", system: "http://unitsofmeasure.org", code: "kg" }
+      };
+      status.textContent = "Saving height and weight…";
+      button.disabled = true;
+      Promise.all([
+        authorizedClient.create(height).then(function (saved) { return { ok: true, resource: saved || height }; }).catch(function () { return { ok: false }; }),
+        authorizedClient.create(weight).then(function (saved) { return { ok: true, resource: saved || weight }; }).catch(function () { return { ok: false }; })
+      ]).then(function (outcomes) {
+        var section = (patientRecordData.sections || []).filter(function (item) { return item.key === "observations"; })[0];
+        var savedItems = outcomes.filter(function (outcome) { return outcome.ok; }).map(function (outcome) { return outcome.resource; });
+        if (section) {
+          section.items = savedItems.concat(section.items || []);
+          section.failed = false;
+        }
+        renderResults(section ? section.items : savedItems, false);
+        if (outcomes.every(function (outcome) { return outcome.ok; })) {
+          form.reset();
+          setBodyMeasurementsDateTimeNow();
+          status.textContent = "Height and weight saved. BMI has been recalculated.";
+        } else if (savedItems.length) {
+          status.textContent = "One measurement saved, but the other could not be saved. Check the record before trying again.";
+        } else {
+          status.textContent = "We could not save these measurements. Sign in again with the required permission, then try again.";
+        }
+      }).finally(function () { button.disabled = false; });
+    }
+
     document.getElementById("toggle-glucose-form").addEventListener("click", toggleGlucoseForm);
+    document.getElementById("body-measurements-form").addEventListener("submit", saveBodyMeasurements);
+    document.getElementById("toggle-body-measurements").addEventListener("click", function () { toggleEntryForm("toggle-body-measurements", "body-measurements-form", "height-value"); });
+    document.getElementById("cancel-body-measurements").addEventListener("click", function () { cancelEntryForm("body-measurements-form", "toggle-body-measurements"); });
+    setBodyMeasurementsDateTimeNow();
     document.getElementById("bp-form").addEventListener("submit", saveBloodPressure);
     document.getElementById("toggle-bp-form").addEventListener("click", function () { toggleEntryForm("toggle-bp-form", "bp-form", "bp-systolic"); });
     document.getElementById("cancel-bp").addEventListener("click", function () { cancelEntryForm("bp-form", "toggle-bp-form"); });
