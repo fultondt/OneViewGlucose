@@ -136,8 +136,10 @@
         <p class="metric-help">Enter a reading from a finger-stick glucose meter. The app saves it to the signed-in patient’s record.</p>
         <p class="metric-help">You can also save a blood pressure reading in mmHg to this patient’s record.</p>
         <p class="metric-help">Add your height and weight to calculate BMI. Height is entered in inches and weight in pounds.</p>
-        <div class="entry-actions">
+        <div class="entry-actions measurement-actions" aria-label="Add a measurement">
           <button id="toggle-body-measurements" type="button" aria-expanded="false" aria-controls="body-measurements-form">Add height and weight</button>
+          <button id="toggle-bp-form" type="button" aria-expanded="false" aria-controls="bp-form">Add blood pressure</button>
+          <button id="toggle-glucose-form" type="button" aria-expanded="false" aria-controls="glucose-form">Add a glucose reading</button>
         </div>
         <form id="body-measurements-form" class="entry-form" hidden>
           <div class="entry-fields">
@@ -151,9 +153,6 @@
           </div>
           <p id="body-measurements-status" role="status" aria-live="polite"></p>
         </form>
-        <div class="entry-actions">
-          <button id="toggle-bp-form" type="button" aria-expanded="false" aria-controls="bp-form">Add blood pressure</button>
-        </div>
         <form id="bp-form" class="entry-form" hidden>
           <div class="entry-fields">
             <div class="entry-field">
@@ -175,9 +174,6 @@
           </div>
           <p id="bp-status" role="status" aria-live="polite"></p>
         </form>
-        <div class="entry-actions">
-          <button id="toggle-glucose-form" type="button" aria-expanded="false" aria-controls="glucose-form">Add a glucose reading</button>
-        </div>
         <form id="glucose-form" class="entry-form" hidden>
           <div class="entry-fields">
             <div class="entry-field">
