@@ -3,74 +3,105 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Patient record | OneViewGlucose</title>
-  <meta name="description" content="A patient-facing view of identity and recent laboratory results.">
+  <title>My health record | OneViewGlucose</title>
+  <meta name="description" content="A patient-friendly view of health information and recent results.">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17202a; background: #42b0f5; }
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #183044;
+      background: #f2f6fa;
+      --ink: #183044;
+      --muted: #526575;
+      --line: #d7e1e9;
+      --accent: #075b91;
+      --accent-dark: #06456e;
+      --surface-soft: #f7fafc;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 1.25rem; font-size: 1rem; line-height: 1.55; }
+    body { margin: 0; padding: clamp(.75rem, 2.5vw, 2rem); font-size: 1rem; line-height: 1.6; background: #f2f6fa; color: var(--ink); }
     main { width: min(100%, 80rem); margin: 0 auto; }
-    .card { background: #fff; border: 1px solid #c8d0da; border-radius: .75rem; padding: clamp(1rem, 4vw, 2rem); }
-    h1 { margin: 0 0 .25rem; font-size: clamp(1.6rem, 5vw, 2.1rem); line-height: 1.2; }
-    h2 { margin: 0 0 .75rem; font-size: 1.25rem; }
-    .intro, .detail, .result-date { color: #46515d; }
-    .identity { margin: .5rem 0 1.5rem; padding: 1rem; border: 1px solid #b7d9ed; border-radius: .6rem; background: #f1f9fe; }
-    .identity-name { margin: 0 0 .8rem; font-size: 1.35rem; font-weight: 700; color: #17202a; }
-    .identity-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem 1rem; margin: 0; }
-    .identity-field dt { color: #46515d; font-size: .9rem; font-weight: 650; }
-    .identity-field dd { margin: .1rem 0 0; overflow-wrap: anywhere; }
-    .results { margin-top: 1.5rem; }
-    .result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
-    .metric-card { min-width: 0; padding: 1rem; border: 1px solid #c8d0da; border-radius: .65rem; background: #fff; }
-    .result-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #d7dde5; }
-    .result-list li { padding: .9rem 0; border-bottom: 1px solid #d7dde5; }
-    .metric-card h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
-    .metric-help, .metric-date, .metric-source, .trend-note, .trend-summary { margin: .25rem 0; color: #46515d; font-size: .9rem; }
-    .entry-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
-    .entry-form { display: grid; gap: .75rem; margin: .75rem 0 1rem; padding: 1rem; border: 1px solid #c8d0da; border-radius: .65rem; background: #f8fbfd; }
-    .entry-form[hidden], .share-area [hidden] { display: none !important; }
-    .entry-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-    .entry-field label { display: block; margin-bottom: .2rem; font-weight: 650; }
-    .entry-field input, .entry-field select { width: 100%; min-height: 2.6rem; padding: .4rem; font: inherit; }
-    .entry-form button, .entry-actions button { padding: .55rem .9rem; border: 0; border-radius: .4rem; background: #075b91; color: #fff; font: inherit; cursor: pointer; }
-    .entry-form button[type="button"], .entry-actions button.secondary { border: 1px solid #075b91; color: #075b91; background: #fff; }
-    #glucose-status { min-height: 1.5em; }
-    .metric-value { margin: .25rem 0; font-size: 1.5rem; font-weight: 700; overflow-wrap: anywhere; }
-    .trend-visual { display: block; width: 75%; height: auto; margin-top: .5rem; }
-    .trend-line { fill: none; stroke: #075b91; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
-    .trend-point { fill: #fff; stroke: #075b91; stroke-width: 3; }
-    .trend-line.diastolic { stroke: #17202a; stroke-dasharray: 6 4; }
-    .trend-summary { padding-left: 1.2rem; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 4vw, 2.25rem); box-shadow: 0 12px 36px rgba(28, 55, 76, .08); }
+    .brand { display: flex; align-items: center; justify-content: flex-start; gap: 1rem; margin: 0 auto 1rem; padding: .25rem .25rem .75rem; }
+    .brand img { display: block; width: 10rem; height: 6rem; object-fit: cover; object-position: center 58%; border-radius: .65rem; }
+    .brand-label { display: grid; gap: .15rem; }
+    .brand-label strong { font-size: 1.05rem; letter-spacing: .01em; }
+    .brand-label span { color: var(--muted); font-size: .92rem; }
+    h1 { margin: 0 0 .35rem; font-size: clamp(1.7rem, 4vw, 2.25rem); line-height: 1.2; letter-spacing: -.02em; }
+    h2 { margin: 0 0 .75rem; font-size: 1.25rem; line-height: 1.3; }
+    h3 { line-height: 1.35; }
+    .intro, .detail, .result-date { color: var(--muted); }
+    .page-intro { margin: 0 0 1.25rem; max-width: 48rem; }
+    .identity { margin: .65rem 0 1.25rem; padding: 1.15rem; border: 1px solid #c9ddea; border-radius: .8rem; background: #f3f9fc; }
+    .identity-name { margin: 0 0 .8rem; font-size: 1.45rem; font-weight: 700; color: var(--ink); }
+    .identity-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .8rem 1.25rem; margin: 0; }
+    .identity-field dt { color: var(--muted); font-size: .9rem; font-weight: 650; }
+    .identity-field dd { margin: .12rem 0 0; overflow-wrap: anywhere; font-weight: 550; }
+    .results { margin-top: 1rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: .8rem; background: #fbfdff; }
+    .result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .metric-card { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #fff; }
+    .metric-card h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
+    .metric-value { margin: .3rem 0; font-size: clamp(1.35rem, 3vw, 1.75rem); line-height: 1.25; font-weight: 750; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
     .result-date { display: block; font-size: .9rem; }
-    @media (max-width: 50rem) { .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 30rem) { .result-grid { grid-template-columns: 1fr; } }
-    .status { margin: 1rem 0; padding: .75rem 1rem; border-left: .25rem solid #53677d; background: #edf1f5; }
-    .status.error { border-left-color: #982b25; background: #fff0ee; }
-    footer { margin-top: 1rem; }
-    .brand { display: flex; justify-content: center; margin: 0 auto 1rem; }
-    .brand img { display: block; width: min(100%, 22rem); max-height: 14rem; object-fit: cover; object-position: center; border: 1px solid #d7dde5; border-radius: .75rem; }
-    .share-area { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #d7dde5; }
-    .share-area button { padding: .6rem 1rem; border: 0; border-radius: .4rem; background: #075b91; color: #fff; cursor: pointer; }
-    .share-area button:disabled { opacity: .65; cursor: wait; }
-    .share-note { color: #46515d; }
-    #share-link { display: block; width: 100%; min-height: 4.5rem; margin-top: .75rem; font: inherit; }
-    #qr { width: fit-content; max-width: 100%; margin-top: .75rem; padding: .5rem; background: #fff; }
-    #qr img, #qr canvas { display: block; max-width: 100%; height: auto; }
+    .result-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+    .result-list li { padding: .85rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+    .metric-help, .metric-date, .metric-source, .trend-note, .trend-summary { margin: .3rem 0; color: var(--muted); font-size: .92rem; }
+    .entry-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: .85rem 0; }
+    .measurement-actions { margin: 1rem 0 1.25rem; }
+    .entry-form { display: grid; gap: .85rem; margin: .75rem 0 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface-soft); }
+    .entry-form[hidden], .share-area [hidden] { display: none !important; }
+    .entry-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
+    .entry-field label { display: block; margin-bottom: .3rem; font-weight: 650; }
+    .entry-field input, .entry-field select { width: 100%; min-height: 2.8rem; padding: .5rem .65rem; border: 1px solid #aebdca; border-radius: .45rem; color: var(--ink); background: #fff; font: inherit; }
     button, a { font: inherit; }
+    button { cursor: pointer; }
+    .entry-form button, .entry-actions button, .share-area button { min-height: 2.75rem; padding: .6rem 1rem; border: 1px solid var(--accent); border-radius: .5rem; background: var(--accent); color: #fff; font-weight: 650; }
+    .entry-form button:hover, .entry-actions button:hover, .share-area button:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+    .entry-form button[type="button"], .entry-actions button.secondary { border: 1px solid var(--accent); color: var(--accent); background: #fff; }
+    .entry-form button[type="button"]:hover, .entry-actions button.secondary:hover { background: #edf6fb; }
+    .entry-form button:disabled, .share-area button:disabled { opacity: .65; cursor: wait; }
+    input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 3px solid #84c5e9; outline-offset: 2px; }
+    #glucose-status { min-height: 1.5em; }
+    .trend-visual { display: block; width: 85%; height: auto; margin: .65rem auto 0; }
+    .trend-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+    .trend-point { fill: #fff; stroke: var(--accent); stroke-width: 3; }
+    .trend-line.diastolic { stroke: var(--ink); stroke-dasharray: 6 4; }
+    .trend-summary { padding-left: 1.2rem; }
+    .status { margin: 1rem 0; padding: .85rem 1rem; border: 1px solid #c8d5df; border-left: .3rem solid #526575; border-radius: .45rem; background: #f3f6f8; }
+    .status.error { border-color: #e7c4c0; border-left-color: #982b25; background: #fff6f4; color: #5e201b; }
+    footer { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+    .share-area { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+    .share-note { color: var(--muted); }
+    #share-link { display: block; width: 100%; min-height: 4.5rem; margin-top: .75rem; padding: .65rem; border: 1px solid #aebdca; border-radius: .45rem; color: var(--ink); background: #fff; font: inherit; }
+    #qr { width: fit-content; max-width: 100%; margin-top: .75rem; padding: .5rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; }
+    #qr img, #qr canvas { display: block; max-width: 100%; height: auto; }
     a { color: #064f91; text-underline-offset: .15em; }
-    @media (max-width: 30rem) { .result-list li { grid-template-columns: 1fr; gap: .15rem; } }
-  </style>
+    @media (max-width: 50rem) { .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 36rem) {
+      body { padding: .65rem; }
+      .brand { gap: .65rem; }
+      .brand img { width: 7rem; height: 4.5rem; }
+      .result-grid, .entry-fields { grid-template-columns: 1fr; }
+      .results { padding: 1rem; }
+      .measurement-actions { display: grid; grid-template-columns: 1fr; }
+      .measurement-actions button { width: 100%; }
+    }
+  </style>e>
 </head>
 <body>
   <main>
     <header class="brand">
       <img src="./logo.jpg" alt="One View Glucose Technology logo">
+      <div class="brand-label">
+        <strong>Patient health record</strong>
+        <span>Your information, organized in one place</span>
+      </div>
     </header>
     <section id="signed-out" class="card">
-      <h1 id="page-title" style="text-align: center;">Patient record</h1>
-<p class="intro" style="text-align: center;">Your identity and recent results from the sandbox record.</p>
+      <h1 id="signed-out-title">My health record</h1>
+      <p class="intro page-intro">Sign in to view your health information and recent results.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
@@ -78,8 +109,8 @@
     </section>
 
     <section id="record" class="card" hidden aria-labelledby="page-title">
-      <h1 id="page-title">Patient record</h1>
-      <p class="intro">Your identity and recent results from the sandbox record.</p>
+      <h1 id="page-title">My health record</h1>
+      <p class="intro page-intro">Your health information from the connected record.</p>
       <div id="loading" class="status" role="status">Loading your patient record…</div>
       <div id="error" class="status error" role="alert" hidden></div>
 
@@ -130,6 +161,10 @@
         </form>
       </section>
 
+      <section class="results" aria-labelledby="goals-title">
+        <h2 id="goals-title">Goals</h2>
+        <ul id="goals" class="result-list"><li>Loading…</li></ul>
+      </section>
       <section class="results" aria-labelledby="results-title">
         <h2 id="results-title">Recent results</h2>
         <p class="metric-help">A1C is a blood test that measures your average blood sugar over about 3 months.</p>
@@ -217,10 +252,7 @@
           <article class="metric-card" data-result="BMI"><h3>Body mass index (BMI)</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-help">Calculated from your latest recorded height and weight.</p></article>
         </div>
       </section>
-      <section class="results" aria-labelledby="goals-title">
-        <h2 id="goals-title">Goals</h2>
-        <ul id="goals" class="result-list"><li>Loading…</li></ul>
-      </section>
+
 
 
       <section class="results" aria-labelledby="conditions-title">
