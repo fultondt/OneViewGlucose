@@ -235,6 +235,13 @@
         <h2 id="medications-title">Active medications</h2>
         <ul id="medications" class="result-list"><li>Loading…</li></ul>
       </section>
+      <section class="results" aria-labelledby="care-team-title">
+        <h2 id="care-team-title">Care team</h2>
+        <h3>Practitioners</h3>
+        <ul id="practitioners" class="result-list"><li>Loading…</li></ul>
+        <h3>Practitioner roles</h3>
+        <ul id="practitioner-roles" class="result-list"><li>Loading…</li></ul>
+      </section>
       <section class="results" aria-labelledby="nutrition-title">
         <h2 id="nutrition-title">Nutrition orders</h2>
         <ul id="nutrition" class="result-list"><li>Loading…</li></ul>
@@ -307,19 +314,101 @@
           });
         }));
         return Promise.all(requests).then(function (sections) {
-          patientRecordData = { patient: patient, sections: sections };
-          document.getElementById("loading").hidden = true;
-          if (sections.some(function (section) { return section.failed; })) {
-            showError("Some patient information could not be loaded. Other available sections are still shown.");
-          }
-          sections.forEach(function (section) {
-            if (section.key === "observations") renderResults(section.items, section.failed);
-            else renderResourceList(section.key, section.items, section.failed);
+          return loadReferencedCareTeam(client, sections).then(function (providerSections) {
+            sections = sections.concat(providerSections);
+            patientRecordData = { patient: patient, sections: sections };
+            document.getElementById("loading").hidden = true;
+            if (sections.some(function (section) { return section.failed; })) {
+              showError("Some patient information could not be loaded. Other available sections are still shown.");
+            }
+            sections.forEach(function (section) {
+              if (section.key === "observations") renderResults(section.items, section.failed);
+              else renderResourceList(section.key, section.items, section.failed);
+            });
           });
         });
       }).catch(function () {
         document.getElementById("loading").hidden = true;
         showError("We could not load your patient identity. Please sign in again or try later.");
+      });
+    }
+
+    // This converts a Practitioner or PractitionerRole reference to a same-server FHIR path; students should see only providers linked from the signed-in patient's records.
+    function providerReferencePath(reference) {
+      if (typeof reference !== "string") return null;
+      var parts = reference.split(/[?#]/)[0].replace(/\/$/, "").split("/");
+      var roleIndex = parts.lastIndexOf("PractitionerRole");
+      var practitionerIndex = parts.lastIndexOf("Practitioner");
+      var typeIndex = Math.max(roleIndex, practitionerIndex);
+      if (typeIndex < 0 || !parts[typeIndex + 1] || parts[typeIndex + 1] === "_history") return null;
+      var resourceType = parts[typeIndex];
+      var id = parts[typeIndex + 1];
+      if (id === "_history") return null;
+      return { type: resourceType, path: resourceType + "/" + id };
+    }
+
+    // This reads provider references from patient-filtered Observations, Conditions, allergies, medicines, goals, and nutrition orders; students should see only practitioners involved in their own loaded record.
+    function collectProviderReferences(sections) {
+      var refs = { Practitioner: [], PractitionerRole: [] };
+      (sections || []).forEach(function (section) {
+        (section.items || []).forEach(function (resource) {
+          ["requester", "performer", "asserter", "recorder", "orderer", "expressedBy", "author"].forEach(function (field) {
+            var values = Array.isArray(resource[field]) ? resource[field] : [resource[field]];
+            values.forEach(function (value) {
+              var target = value && providerReferencePath(value.reference);
+              if (target && refs[target.type].indexOf(target.path) === -1) refs[target.type].push(target.path);
+            });
+          });
+        });
+      });
+      return refs;
+    }
+
+    // This requests only the referenced Practitioner or PractitionerRole records from the authorized FHIR server; students should see their available names or role details.
+    function fetchProviderReferences(client, paths, expectedType) {
+      var failed = false;
+      return Promise.all(paths.map(function (path) {
+        return client.request(path).then(function (resource) {
+          if (resource && resource.resourceType === expectedType) return resource;
+          failed = true;
+          return null;
+        }).catch(function () {
+          failed = true;
+          return null;
+        });
+      })).then(function (items) {
+        return { items: items.filter(Boolean), failed: failed };
+      });
+    }
+
+    // This follows provider references in the signed-in patient's loaded resources, then follows PractitionerRole.practitioner; students should see referenced practitioners and roles without a broad server search.
+    function loadReferencedCareTeam(client, sections) {
+      var refs = collectProviderReferences(sections);
+      return Promise.all([
+        fetchProviderReferences(client, refs.Practitioner, "Practitioner"),
+        fetchProviderReferences(client, refs.PractitionerRole, "PractitionerRole")
+      ]).then(function (results) {
+        var practitionerResult = results[0];
+        var roleResult = results[1];
+        var rolePractitionerPaths = [];
+        roleResult.items.forEach(function (role) {
+          var target = role.practitioner && providerReferencePath(role.practitioner.reference);
+          if (target && target.type === "Practitioner" && rolePractitionerPaths.indexOf(target.path) === -1) {
+            rolePractitionerPaths.push(target.path);
+          }
+        });
+        return fetchProviderReferences(client, rolePractitionerPaths, "Practitioner").then(function (linkedResult) {
+          var practitionersById = {};
+          var practitionerWithoutId = 0;
+          practitionerResult.items.concat(linkedResult.items).forEach(function (item) {
+            var key = item.id ? "Practitioner/" + item.id : "Practitioner/missing-id-" + practitionerWithoutId++;
+            practitionersById[key] = item;
+          });
+          return [
+            { key: "practitioners", items: Object.keys(practitionersById).map(function (key) { return practitionersById[key]; }), failed: practitionerResult.failed || linkedResult.failed },
+            { key: "practitioner-roles", items: roleResult.items, failed: roleResult.failed }
+          ];
+        });
       });
     }
 
@@ -368,6 +457,21 @@
       var date = resource.onsetDateTime || resource.recordedDate || resource.authoredOn || resource.occurrenceDateTime || resource.effectiveDateTime || resource.dateTime || resource.startDate || "";
       var label = "";
       var extra = [];
+      if (resource.resourceType === "Practitioner") {
+        label = formatName(resource);
+        (resource.telecom || []).forEach(function (point) {
+          if (point && point.value && (point.system === "phone" || point.system === "email")) extra.push((point.system === "phone" ? "Phone: " : "Email: ") + point.value);
+        });
+        (resource.qualification || []).forEach(function (item) {
+          if (item.code) extra.push(formatCode(item.code));
+        });
+      }
+      if (resource.resourceType === "PractitionerRole") {
+        label = (resource.practitioner && (resource.practitioner.display || resource.practitioner.reference)) || "Practitioner role";
+        (resource.code || []).forEach(function (item) { var role = formatCode(item); if (role) extra.push("Role: " + role); });
+        (resource.specialty || []).forEach(function (item) { var specialty = formatCode(item); if (specialty) extra.push("Specialty: " + specialty); });
+        if (resource.organization && resource.organization.display) extra.push("Organization: " + resource.organization.display);
+      }
       if (resource.resourceType === "Condition") label = formatCode(resource.code);
       if (resource.resourceType === "AllergyIntolerance") label = formatCode(resource.code) || "Allergy or intolerance";
       if (resource.resourceType === "MedicationRequest") {
@@ -907,6 +1011,8 @@
         { title: "Problems", code: "11450-4", keys: ["conditions"] },
         { title: "Allergies and intolerances", code: "48765-2", keys: ["allergies"] },
         { title: "Active medications", code: "10160-0", keys: ["medications"] },
+        { title: "Practitioners", keys: ["practitioners"] },
+        { title: "Practitioner roles", keys: ["practitioner-roles"] },
         { title: "Recent results", code: "30954-2", keys: ["observations"] },
         { title: "Goals", keys: ["goals"] },
         { title: "Nutrition orders", keys: ["nutrition"] },
