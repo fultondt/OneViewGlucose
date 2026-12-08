@@ -44,6 +44,10 @@
     .metric-card { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #fff; }
     .metric-card h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
     .metric-value { margin: .3rem 0; font-size: clamp(1.35rem, 3vw, 1.75rem); line-height: 1.25; font-weight: 750; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .metric-card.is-high { border-color: #b42318; background: #fff8f7; }
+    .metric-card.is-high .metric-value { color: #a51d1d; }
+    .metric-flag { display: inline-flex; width: fit-content; margin: .2rem 0 .45rem; padding: .12rem .55rem; border: 1px solid #b42318; border-radius: 999px; background: #fff0ee; color: #8f1d18; font-size: .82rem; font-weight: 750; }
+    .metric-flag[hidden] { display: none; }
     .result-date { display: block; font-size: .9rem; }
     .result-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
     .result-list li { padding: .85rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -171,6 +175,7 @@
         <p class="metric-help">Enter a reading from a finger-stick glucose meter. The app saves it to the signed-in patient’s record.</p>
         <p class="metric-help">You can also save a blood pressure reading in mmHg to this patient’s record.</p>
         <p class="metric-help">Add your height and weight to calculate BMI. Height is entered in inches and weight in pounds.</p>
+        <p class="metric-help">A red “High” label appears when the health record marks a result high or the value is above its provided reference range. BMI is calculated here and has no range-based high label.</p>
         <div class="entry-actions measurement-actions" aria-label="Add a measurement">
           <button id="toggle-body-measurements" type="button" aria-expanded="false" aria-controls="body-measurements-form">Add height and weight</button>
           <button id="toggle-bp-form" type="button" aria-expanded="false" aria-controls="bp-form">Add blood pressure</button>
@@ -691,6 +696,7 @@
       setResult("Blood pressure", hasBloodPressure ? bloodPressure.value : "No result recorded", bloodPressure.date, []);
       renderBmi(observations, searchFailed);
       var pressureCard = document.querySelector('[data-result="Blood pressure"]');
+      setHighIndicator(pressureCard, bloodPressureIsHigh(observations));
       renderBloodPressureTrend(pressureCard.querySelector(".trend"), observations);
     }
 
@@ -816,7 +822,79 @@
       container.appendChild(summary);
     }
 
-    // This updates one result card and its date and trend; students should see the latest number, unit, date, and a simple chart when multiple readings exist.
+    // This reads each result's interpretation and reference range and updates its card; students should see a red border, red value, and a text “High” label when the latest result is high.
+    function setHighIndicator(card, isHigh) {
+      if (!card) return;
+      var flag = card.querySelector(".metric-flag");
+      if (!flag) {
+        flag = document.createElement("span");
+        flag.className = "metric-flag";
+        flag.setAttribute("role", "status");
+        flag.setAttribute("aria-live", "polite");
+        card.insertBefore(flag, card.querySelector(".metric-date"));
+      }
+      flag.textContent = isHigh ? "High" : "";
+      flag.hidden = !isHigh;
+      card.classList.toggle("is-high", Boolean(isHigh));
+    }
+
+    // This reads FHIR interpretation coding and display text; students should see a “High” indicator when the server classifies the observation as high.
+    function hasHighInterpretation(interpretation) {
+      var concepts = Array.isArray(interpretation) ? interpretation : (interpretation ? [interpretation] : []);
+      var highCodes = ["H", "HH", "HU", "H>"];
+      var interpretationSystem = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation";
+      return concepts.some(function (concept) {
+        var codings = concept && Array.isArray(concept.coding) ? concept.coding : [];
+        return codings.some(function (coding) {
+          var code = String(coding && coding.code || "").toUpperCase();
+          var display = String(coding && coding.display || "").toLowerCase();
+          var isHighCode = highCodes.indexOf(code) !== -1
+            && (!coding.system || coding.system === interpretationSystem);
+          return isHighCode || /(^|\W)(critical\s+|very\s+|significantly\s+)?high(\W|$)/.test(display);
+        }) || /(^|\W)(critical\s+|very\s+|significantly\s+)?high(\W|$)/.test(String(concept && concept.text || "").toLowerCase());
+      });
+    }
+
+    // This reads valueQuantity.value and referenceRange.high.value and compares only matching units; students should see a high flag when a result exceeds the range supplied with it.
+    function quantityExceedsReferenceRange(valueHolder) {
+      var quantity = valueHolder && valueHolder.valueQuantity;
+      if (!quantity || quantity.value == null) return false;
+      var value = Number(quantity.value);
+      if (!isFinite(value)) return false;
+      var ranges = Array.isArray(valueHolder.referenceRange) ? valueHolder.referenceRange : [];
+      return ranges.some(function (range) {
+        if (!range || range.age || (Array.isArray(range.appliesTo) && range.appliesTo.length)) return false;
+        var high = range.high;
+        if (!high || high.value == null) return false;
+        var highValue = Number(high.value);
+        if (!isFinite(highValue)) return false;
+        var resultUnit = quantity.code || quantity.unit || "";
+        var rangeUnit = high.code || high.unit || "";
+        return resultUnit && rangeUnit && resultUnit === rangeUnit && value > highValue;
+      });
+    }
+
+    // This reads an Observation's interpretation, valueQuantity, referenceRange, and component fields; students should see a high flag if the record marks the latest result high.
+    function observationIsHigh(resource) {
+      if (!resource) return false;
+      if (hasHighInterpretation(resource.interpretation) || quantityExceedsReferenceRange(resource)) return true;
+      var components = Array.isArray(resource.component) ? resource.component : [];
+      return components.some(function (component) {
+        return hasHighInterpretation(component && component.interpretation)
+          || quantityExceedsReferenceRange(component);
+      });
+    }
+
+    // This reads the newest blood pressure panel's systolic and diastolic component flags, or the newest separate systolic and diastolic observations; students should see “High” if either latest pressure value is flagged.
+    function bloodPressureIsHigh(observations) {
+      var panels = observations.filter(function (item) { return hasLoincCode(item, "85354-9"); });
+      if (panels.length) return observationIsHigh(latestObservation(panels));
+      var systolic = latestObservation(observations.filter(function (item) { return hasLoincCode(item, "8480-6"); }));
+      var diastolic = latestObservation(observations.filter(function (item) { return hasLoincCode(item, "8462-4"); }));
+      return observationIsHigh(systolic) || observationIsHigh(diastolic);
+    }
+
+    // This selects the newest matching result, shows its value and date, and draws the trend; students should also see a text “High” label if the latest observation is flagged.
     function setResult(label, value, date, readings, wholeNumber, source) {
       var card = document.querySelector('[data-result="' + label + '"]');
       if (!card) return;
@@ -824,6 +902,8 @@
       card.querySelector(".metric-date").textContent = date ? "Most recent result: " + date : "";
       var sourceNode = card.querySelector(".metric-source");
       if (sourceNode) sourceNode.textContent = source || "";
+      var latest = latestObservation(readings || []);
+      setHighIndicator(card, observationIsHigh(latest));
       renderTrend(card.querySelector(".trend"), readings || [], label, wholeNumber);
     }
 
@@ -1477,6 +1557,7 @@
     // This reads the newest height and weight Observations and their valueQuantity fields; students should see a BMI in kg/m², or an explanation when either measurement is missing or uses an unknown unit.
     function renderBmi(observations, searchFailed) {
       var card = document.querySelector('[data-result="BMI"]');
+      setHighIndicator(card, false);
       var valueNode = card.querySelector(".metric-value");
       var dateNode = card.querySelector(".metric-date");
       var heights = observations.filter(function (item) { return hasLoincCode(item, "8302-2"); });
