@@ -147,7 +147,6 @@
       <p class="intro page-intro">Sign in to view your health information and recent results.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
-        <li><a href="./health.html">Health check</a></li>
       </ul>
     </section>
 
@@ -366,6 +365,22 @@
       <section class="results" aria-labelledby="care-team-title">
         <h2 id="care-team-title">Care team</h2>
         <h3>Practitioners</h3>
+        <p class="detail">Add a practitioner’s name and phone number to the patient’s care team.</p>
+        <div class="entry-actions">
+          <button id="toggle-practitioner-form" type="button" aria-expanded="false" aria-controls="practitioner-form">Add practitioner</button>
+        </div>
+        <form id="practitioner-form" class="entry-form" hidden>
+          <div class="entry-fields">
+            <div class="entry-field"><label for="practitioner-name">Practitioner name</label><input id="practitioner-name" name="name" autocomplete="name" required></div>
+            <div class="entry-field"><label for="practitioner-phone">Phone number</label><input id="practitioner-phone" name="phone" type="tel" autocomplete="tel" required></div>
+            <div class="entry-field"><label for="practitioner-specialty">Specialty (optional)</label><input id="practitioner-specialty" name="specialty"></div>
+          </div>
+          <div class="entry-actions">
+            <button id="save-practitioner" type="submit">Save practitioner</button>
+            <button id="cancel-practitioner" class="secondary" type="button">Cancel</button>
+          </div>
+          <p id="practitioner-status" role="status" aria-live="polite"></p>
+        </form>
         <ul id="practitioners" class="result-list"><li>Loading…</li></ul>
       </section>
       <section class="results" aria-labelledby="nutrition-title">
@@ -562,7 +577,7 @@
           });
         }));
         return Promise.all(requests).then(function (sections) {
-          return loadReferencedPractitioners(client, sections).then(function (providerSections) {
+          return loadReferencedPractitioners(client, sections, patient).then(function (providerSections) {
             sections = sections.concat(providerSections);
             patientRecordData = { patient: patient, sections: sections };
             document.getElementById("loading").hidden = true;
@@ -593,8 +608,13 @@
     }
 
     // This reads Practitioner references from patient-filtered Observations, Conditions, allergies, medicines, goals, and nutrition orders; students should see practitioners involved in their own loaded record.
-    function collectProviderReferences(sections) {
+    function collectProviderReferences(sections, patient) {
       var refs = [];
+      var generalPractitioners = Array.isArray(patient && patient.generalPractitioner) ? patient.generalPractitioner : [];
+      generalPractitioners.forEach(function (item) {
+        var path = item && providerReferencePath(item.reference);
+        if (path && refs.indexOf(path) === -1) refs.push(path);
+      });
       (sections || []).forEach(function (section) {
         (section.items || []).forEach(function (resource) {
           ["requester", "performer", "asserter", "recorder", "orderer", "expressedBy", "author"].forEach(function (field) {
@@ -610,8 +630,8 @@
     }
 
     // This requests only referenced Practitioner records and reads their names and telecom fields; students should see practitioner details, including a phone number when recorded.
-    function loadReferencedPractitioners(client, sections) {
-      var paths = collectProviderReferences(sections);
+    function loadReferencedPractitioners(client, sections, patient) {
+      var paths = collectProviderReferences(sections, patient);
       var failed = false;
       return Promise.all(paths.map(function (path) {
         return client.request(path).then(function (resource) {
@@ -1924,6 +1944,58 @@
       }).finally(function () { button.disabled = false; });
     }
 
+    // This creates a Practitioner from the entered name, phone, and optional specialty, then links that record to Patient.generalPractitioner; students should see the provider under Care team after saving.
+    function savePractitioner(event) {
+      event.preventDefault();
+      var form = document.getElementById("practitioner-form");
+      if (!form.reportValidity()) return;
+      var status = document.getElementById("practitioner-status");
+      var button = document.getElementById("save-practitioner");
+      var patient = patientRecordData && patientRecordData.patient;
+      if (!authorizedClient || !patient) {
+        status.textContent = "Your patient record is not ready. Wait for loading to finish, then try again.";
+        return;
+      }
+      var name = document.getElementById("practitioner-name").value.trim();
+      var phone = document.getElementById("practitioner-phone").value.trim();
+      var specialty = document.getElementById("practitioner-specialty").value.trim();
+      var practitioner = {
+        resourceType: "Practitioner",
+        active: true,
+        name: [{ text: name, use: "usual" }],
+        telecom: [{ system: "phone", value: phone, use: "work" }]
+      };
+      if (specialty) practitioner.qualification = [{ code: { text: specialty } }];
+      status.textContent = "Saving practitioner…";
+      button.disabled = true;
+      authorizedClient.create(practitioner).then(function (savedPractitioner) {
+        if (!savedPractitioner || !savedPractitioner.id) throw new Error("The FHIR server did not return a practitioner id.");
+        var updatedPatient = JSON.parse(JSON.stringify(patient));
+        updatedPatient.generalPractitioner = Array.isArray(updatedPatient.generalPractitioner) ? updatedPatient.generalPractitioner : [];
+        updatedPatient.generalPractitioner.push({
+          reference: "Practitioner/" + savedPractitioner.id,
+          display: name
+        });
+        return authorizedClient.update(updatedPatient).then(function (savedPatient) {
+          patientRecordData.patient = savedPatient || updatedPatient;
+          var providerSection = (patientRecordData.sections || []).filter(function (item) { return item.key === "practitioners"; })[0];
+          if (!providerSection) {
+            providerSection = { key: "practitioners", items: [], failed: false };
+            patientRecordData.sections.push(providerSection);
+          }
+          providerSection.items.push(savedPractitioner);
+          providerSection.failed = false;
+          renderResourceList("practitioners", providerSection.items, false);
+          form.reset();
+          form.hidden = true;
+          document.getElementById("toggle-practitioner-form").setAttribute("aria-expanded", "false");
+          status.textContent = "Practitioner saved and linked to this patient’s care team.";
+        });
+      }).catch(function () {
+        status.textContent = "We could not save and link this practitioner. Check that the FHIR server allows Practitioner and Patient updates, then try again.";
+      }).finally(function () { button.disabled = false; });
+    }
+
     // This creates an active Coverage resource for the signed-in patient and reads the insurer, member ID, plan, and relationship fields; students should see the saved insurance in its list.
     function saveInsurance(event) {
       event.preventDefault();
@@ -2114,6 +2186,9 @@
     document.getElementById("contact-form").addEventListener("submit", saveEmergencyContact);
     document.getElementById("toggle-contact-form").addEventListener("click", function () { toggleEntryForm("toggle-contact-form", "contact-form", "contact-name"); });
     document.getElementById("cancel-contact").addEventListener("click", function () { cancelEntryForm("contact-form", "toggle-contact-form"); });
+    document.getElementById("practitioner-form").addEventListener("submit", savePractitioner);
+    document.getElementById("toggle-practitioner-form").addEventListener("click", function () { toggleEntryForm("toggle-practitioner-form", "practitioner-form", "practitioner-name"); });
+    document.getElementById("cancel-practitioner").addEventListener("click", function () { cancelEntryForm("practitioner-form", "toggle-practitioner-form"); });
     document.getElementById("insurance-form").addEventListener("submit", saveInsurance);
     document.getElementById("toggle-insurance-form").addEventListener("click", function () { toggleEntryForm("toggle-insurance-form", "insurance-form", "insurance-company"); });
     document.getElementById("cancel-insurance").addEventListener("click", function () { cancelEntryForm("insurance-form", "toggle-insurance-form"); });
