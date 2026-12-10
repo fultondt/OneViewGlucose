@@ -38,7 +38,19 @@
     .identity-name { margin: 0 0 .8rem; font-size: 1.45rem; font-weight: 700; color: var(--ink); }
     .identity-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .8rem 1.25rem; margin: 0; }
     .identity-field dt { color: var(--muted); font-size: .9rem; font-weight: 650; }
-    .identity-field dd { margin: .12rem 0 0; overflow-wrap: anywhere; font-weight: 550; }
+    .identity-name { margin: 0 0 .9rem; font-size: clamp(1.55rem, 3.5vw, 2rem); font-weight: 750; color: var(--ink); overflow-wrap: anywhere; }
+    .identity-details { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+    .identity-field { min-width: 0; padding: .75rem .85rem; border: 1px solid var(--line); border-radius: .65rem; background: #fff; }
+    .identity-field.identity-address { grid-column: 1 / -1; }
+    .identity-field dd { margin: .12rem 0 0; overflow-wrap: anywhere; font-weight: 600; white-space: pre-line; }
+    .structured-record { margin: .75rem 0; padding: .9rem; border: 1px solid var(--line); border-radius: .7rem; background: #fff; }
+    .structured-record h3 { margin: 0 0 .65rem; font-size: 1.05rem; }
+    .resource-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .65rem .85rem; margin: 0; }
+    .resource-details div { min-width: 0; }
+    .resource-details dt { color: var(--muted); font-size: .88rem; font-weight: 650; }
+    .resource-details dd { margin: .1rem 0 0; overflow-wrap: anywhere; }
+    .ada-results-frame { width: 100%; margin-top: .75rem; border: 1px solid var(--line); border-radius: .55rem; overflow: hidden; background: #fff; }
+    .ada-results-frame iframe { display: block; width: 100%; height: 36rem; border: 0; background: #fff; }
     .results { margin-top: 1rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: .8rem; background: #fbfdff; }
     .contact-insurance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
     .result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
@@ -288,7 +300,17 @@
           </li>
           <li>
             <a href="https://diabetes.org/tools-resources/diabetes-education-programs" target="_blank" rel="noopener noreferrer">Find diabetes education and care near you (ADA)</a>
-            <p class="metric-help">Search recognized diabetes education programs by ZIP code to find support in your area.</p>
+            <p class="metric-help">Search the ADA-recognized programs by ZIP code and radius. Results load in this page.</p>
+            <form id="ada-education-form" class="entry-form" action="https://diabetes.org/tools-resources/diabetes-education-programs" method="get" target="ada-program-results">
+              <div class="entry-fields">
+                <div class="entry-field"><label for="ada-search-radius">Search radius</label><select id="ada-search-radius" name="field_geocoding_field_proximity[value]"><option value="5">5 miles</option><option value="25" selected>25 miles</option><option value="50">50 miles</option><option value="75">75 miles</option><option value="100">100 miles</option><option value="250">250 miles</option></select></div>
+                <div class="entry-field"><label for="ada-search-zip">From ZIP code</label><input id="ada-search-zip" name="field_geocoding_field_proximity[source_configuration][origin_address]" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="5-digit ZIP code" required></div>
+              </div>
+              <input type="hidden" name="field_erp_address_administrative_area" value="All">
+              <div class="entry-actions"><button type="submit">Search ADA programs</button><button type="reset" class="secondary">Clear search</button></div>
+            </form>
+            <p class="metric-help">ADA search results appear in the embedded results area below. <a href="https://diabetes.org/tools-resources/diabetes-education-programs" target="_blank" rel="noopener noreferrer">Open ADA search in a new tab</a>.</p>
+            <div class="ada-results-frame"><iframe name="ada-program-results" title="ADA diabetes education program search results" src="about:blank" loading="lazy"></iframe></div>
           </li>
           <li>
             <a href="https://findahealthcenter.hrsa.gov/?os=os" target="_blank" rel="noopener noreferrer">Find a nearby health center on a map (HRSA)</a>
@@ -693,6 +715,73 @@
       return coding ? (coding.display || coding.code) : "";
     }
 
+    // This builds a labeled name-and-value list; students should see each insurance or care-team detail clearly identified.
+    function renderDetailFields(fields) {
+      var details = document.createElement("dl");
+      details.className = "resource-details";
+      fields.forEach(function (field) {
+        var group = document.createElement("div");
+        var label = document.createElement("dt");
+        label.textContent = field.label;
+        var value = document.createElement("dd");
+        value.textContent = field.value || "Not recorded";
+        group.appendChild(label);
+        group.appendChild(value);
+        details.appendChild(group);
+      });
+      return details;
+    }
+
+    // This reads Coverage payor, type, member ID, relationship, class, status, and period; students should see insurance as a titled card with labeled details.
+    function renderCoverageCard(resource) {
+      var item = document.createElement("li");
+      item.className = "structured-record";
+      var payor = (resource.payor || []).map(function (entry) { return entry.display || (entry.identifier && entry.identifier.value) || ""; }).filter(Boolean)[0]
+        || (resource.insurer && resource.insurer.display) || "Insurance coverage";
+      var name = document.createElement("h3");
+      name.textContent = payor;
+      item.appendChild(name);
+      var coverageClass = (resource.class || []).map(function (entry) {
+        return [entry.name, entry.value].filter(Boolean).join(": ");
+      }).filter(Boolean).join(" · ");
+      var period = resource.period ? [resource.period.start, resource.period.end].filter(Boolean).map(function (value) {
+        var date = new Date(value);
+        return isNaN(date.getTime()) ? value : date.toLocaleDateString();
+      }).join(" to ") : "";
+      item.appendChild(renderDetailFields([
+        { label: "Coverage status", value: resource.status ? resource.status.charAt(0).toUpperCase() + resource.status.slice(1) : "" },
+        { label: "Member ID", value: resource.subscriberId || "" },
+        { label: "Plan", value: formatCode(resource.type) || coverageClass },
+        { label: "Policy holder", value: formatCode(resource.relationship) || "" },
+        { label: "Coverage dates", value: period }
+      ]));
+      return item;
+    }
+
+    // This reads Practitioner.name, telecom, qualification, and address; students should see each care professional as a contact card.
+    function renderPractitionerCard(resource) {
+      var item = document.createElement("li");
+      item.className = "structured-record";
+      var name = document.createElement("h3");
+      name.textContent = formatName(resource);
+      item.appendChild(name);
+      var phone = "";
+      var email = "";
+      (resource.telecom || []).forEach(function (point) {
+        if (!point || !point.value) return;
+        if (point.system === "phone" && !phone) phone = point.value;
+        if (point.system === "email" && !email) email = point.value;
+      });
+      var specialties = (resource.qualification || []).map(function (item) { return formatCode(item.code); }).filter(Boolean).join(", ");
+      item.appendChild(renderDetailFields([
+        { label: "Phone", value: phone },
+        { label: "Email", value: email },
+        { label: "Specialty or qualification", value: specialties },
+        { label: "Address", value: formatAddress(resource.address) === "Not recorded" ? "" : formatAddress(resource.address) }
+      ]));
+      return item;
+    }
+
     // This fills a section from the returned patient resources; students should see each readable item, “None recorded”, or an explanation if that search failed.
     function renderResourceList(listId, items, failed) {
       var list = document.getElementById(listId);
@@ -710,8 +799,13 @@
         return;
       }
       items.forEach(function (resource) {
-        var item = document.createElement("li");
-        item.textContent = describeResource(resource);
+        var item;
+        if (listId === "coverage") item = renderCoverageCard(resource);
+        else if (listId === "practitioners") item = renderPractitionerCard(resource);
+        else {
+          item = document.createElement("li");
+          item.textContent = describeResource(resource);
+        }
         list.appendChild(item);
       });
     }
@@ -1111,22 +1205,22 @@
     function renderIdentity(patient) {
       var identity = document.getElementById("identity");
       identity.textContent = "";
-      var nameNode = document.createElement("p");
+      var nameNode = document.createElement("h3");
       nameNode.className = "identity-name";
       nameNode.textContent = formatName(patient);
       identity.appendChild(nameNode);
 
       var fields = [
-        { label: "Date of birth", value: patient.birthDate || "Not recorded" },
-        { label: "Gender", value: patient.gender || "Not recorded" },
+        { label: "Date of birth", value: formatPatientBirthDate(patient.birthDate) },
         { label: "Age", value: formatAge(patient.birthDate) },
+        { label: "Gender", value: formatGender(patient.gender) },
         { label: "Address", value: formatAddress(patient.address) }
       ];
       var details = document.createElement("dl");
       details.className = "identity-details";
       fields.forEach(function (field) {
         var group = document.createElement("div");
-        group.className = "identity-field";
+        group.className = "identity-field" + (field.label === "Address" ? " identity-address" : "");
         var label = document.createElement("dt");
         label.textContent = field.label;
         var value = document.createElement("dd");
@@ -1138,6 +1232,20 @@
       identity.appendChild(details);
     }
 
+    // This formats Patient.birthDate as a readable calendar date without shifting time zones; students should see a familiar date or “Not recorded”.
+    function formatPatientBirthDate(birthDate) {
+      if (!birthDate || !/^\\d{4}-\\d{2}-\\d{2}$/.test(birthDate)) return "Not recorded";
+      var parts = birthDate.split("-").map(Number);
+      return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    }
+
+    // This turns Patient.gender into a patient-friendly label; students should see “Female”, “Male”, “Other”, or “Not recorded”.
+    function formatGender(gender) {
+      var labels = { female: "Female", male: "Male", other: "Other", unknown: "Not recorded" };
+      var key = String(gender || "").toLowerCase();
+      return labels[key] || "Not recorded";
+    }
+
     // This reads Patient.address entries and their text, street, city, region, postal code, and country fields; students should see a readable address or “Not recorded”.
     function formatAddress(addresses) {
       var items = Array.isArray(addresses) ? addresses.filter(Boolean) : [];
@@ -1145,7 +1253,9 @@
       if (!address) return "Not recorded";
       if (address.text) return address.text;
       var lines = Array.isArray(address.line) ? address.line.filter(Boolean) : [];
-      return lines.concat([address.city, address.state, address.postalCode, address.country].filter(Boolean)).join(", ") || "Not recorded";
+      var locality = [address.city, address.state, address.postalCode].filter(Boolean).join(", ");
+      if (address.country) locality = locality ? locality + "\\n" + address.country : address.country;
+      return lines.concat(locality ? [locality] : []).join("\\n") || "Not recorded";
     }
 
     // This reads Patient.contact name, relationship, phone, and email fields; students should see any recorded contacts and tap-to-call or email links.
@@ -1196,8 +1306,8 @@
       var name = names.filter(function (item) { return item && item.use === "official"; })[0] || names.filter(Boolean)[0];
       if (!name) return "Name not recorded";
       if (name.text) return name.text;
-      var given = Array.isArray(name.given) ? name.given.filter(Boolean).join(" ") : "";
-      return (given + " " + (name.family || "")).trim() || "Name not recorded";
+      var parts = [].concat(name.prefix || [], name.given || [], name.family || [], name.suffix || []).filter(function (part) { return typeof part === "string" && part.trim(); });
+      return parts.join(" ") || "Name not recorded";
     }
 
     // This calculates age from Patient.birthDate; students should see an age in years or “Age not recorded”.
