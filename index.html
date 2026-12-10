@@ -82,6 +82,8 @@
     #share-link { display: block; width: 100%; min-height: 4.5rem; margin-top: .75rem; padding: .65rem; border: 1px solid #aebdca; border-radius: .45rem; color: var(--ink); background: #fff; font: inherit; }
     #qr { width: fit-content; max-width: 100%; margin-top: .75rem; padding: .5rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; }
     #qr img, #qr canvas { display: block; max-width: 100%; height: auto; }
+    .locator-frame { width: min(100%, 42rem); overflow-x: auto; margin-top: .75rem; border: 1px solid var(--line); border-radius: .55rem; background: #fff; }
+    .locator-frame iframe { display: block; width: 100%; min-width: 20rem; max-width: 100%; height: 24rem; border: 0; }
     a { color: #064f91; text-underline-offset: .15em; }
     @media (max-width: 50rem) {
       .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -285,7 +287,10 @@
           </li>
           <li>
             <a href="https://findahealthcenter.hrsa.gov/?os=os" target="_blank" rel="noopener noreferrer">Find a nearby health center on a map (HRSA)</a>
-            <p class="metric-help">Search community health centers by city, state, or ZIP code, then contact a center about diabetes services.</p>
+            <p class="metric-help">Search community health centers by city, state, ZIP code, or address, then contact a center about diabetes services. The locator and map are provided by HRSA.</p>
+            <div class="locator-frame">
+              <iframe src="https://data.hrsa.gov/widgets/FindAHealthCenter/en/index.html" width="334" height="310" title="HRSA Find a Health Center location search" loading="lazy" scrolling="yes">Your browser does not support embedded content. <a href="https://findahealthcenter.hrsa.gov/?os=os" target="_blank" rel="noopener noreferrer">Open the HRSA health center map</a>.</iframe>
+            </div>
           </li>
           <li>
             <a href="https://www.niddk.nih.gov/health-information/diabetes/overview/managing-diabetes" target="_blank" rel="noopener noreferrer">Managing diabetes (NIDDK)</a>
