@@ -266,6 +266,11 @@
 
 
 
+      <section class="results" aria-labelledby="activity-tracker-title">
+        <h2 id="activity-tracker-title">Food and activity tracker</h2>
+        <p class="detail">Record meals, daily steps, and exercise in your patient record. Your care team may be able to see these entries.</p>
+        <p><a href="./patientfood_steps.html">Open food and activity tracker</a></p>
+      </section>
       <section class="results" aria-labelledby="education-title">
         <h2 id="education-title">Diabetes learning and support</h2>
         <p class="detail">Explore trusted information and support for managing diabetes. These resources are general education; talk with your care team about what fits your health and treatment plan.</p>
@@ -453,7 +458,7 @@
 
     // This searches only Observation for the authorized patient and the six requested LOINC codes; students should see the newest matching measurement for each requested result.
     function searchObservations(client, patientId) {
-      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "2339-0", "2345-7", "41653-7", "14743-9", "4548-4", "29463-7"];
+      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "2339-0", "2345-7", "41653-7", "14743-9", "4548-4", "29463-7", "41950-7", "55411-3"];
       var query = new URLSearchParams({
         patient: patientId,
         code: codes.map(function (code) { return "http://loinc.org|" + code; }).join(","),
