@@ -215,7 +215,13 @@
           trackerPatient = patient;
           document.getElementById("patient-identity").textContent = "Tracking for " + patientName(patient);
           document.getElementById("tracker").hidden = false;
-          return loadTrackerObservations();
+          return loadTrackerObservations().catch(function () {
+            document.getElementById("food-list").textContent = "Could not load entries.";
+            document.getElementById("steps-list").textContent = "Could not load entries.";
+            document.getElementById("exercise-list").textContent = "Could not load entries.";
+            document.getElementById("page-error").textContent = "We could not load saved tracker entries. Your patient identity is still available; you can try refreshing.";
+            document.getElementById("page-error").hidden = false;
+          });
         });
       }).then(function () {
         document.getElementById("loading").hidden = true;
@@ -283,7 +289,7 @@
         trackerObservations.unshift(saved || observation);
         renderTrackerLists();
         form.reset();
-        setCurrentDateTime("food-date");
+        setStepDateToday();
         status.textContent = "Daily steps saved to your patient record.";
       }).catch(function () {
         status.textContent = "We could not save daily steps. Check your connection and sign-in permissions, then try again.";
