@@ -33,6 +33,13 @@
     .log-list { margin: .4rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
     .log-list li { padding: .65rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
     .date { display: block; color: var(--muted); font-size: .9rem; }
+    .bar-chart { display: grid; grid-template-columns: repeat(7, minmax(2rem, 1fr)); align-items: end; gap: .4rem; min-height: 10rem; padding: .7rem .35rem .25rem; border-bottom: 1px solid var(--line); background: #fff; }
+    .chart-column { display: grid; grid-template-rows: auto 6.5rem auto; align-items: end; min-width: 0; text-align: center; }
+    .chart-value { align-self: end; font-size: .82rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .chart-track { display: flex; align-items: end; justify-content: center; height: 6.5rem; }
+    .chart-bar { display: block; width: min(1.7rem, 72%); min-height: .15rem; border-radius: .35rem .35rem 0 0; background: #075b91; border: 1px solid #06456e; }
+    .chart-label { align-self: start; padding-top: .25rem; font-size: .78rem; color: var(--muted); }
+    .chart-empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--muted); }
     footer { margin-top: 1rem; }
     a { color: #064f91; text-underline-offset: .15em; }
     [hidden] { display: none !important; }
@@ -64,7 +71,7 @@
               <button id="save-food" type="submit">Save food entry</button>
               <p id="food-status" class="status" role="status" aria-live="polite"></p>
             </form>
-            <h3>Recent food entries</h3><ul id="food-list" class="log-list"><li>Loading…</li></ul>
+            <h3>Recent food entries</h3><ul id="food-list" class="log-list"><li>Loading…</li></ul><h3>Meal pattern over the last 7 days</h3><div id="food-chart" class="bar-chart" role="img" aria-label="Meal entry counts for the past 7 days">Loading chart…</div>
           </section>
           <section class="panel" aria-labelledby="steps-title">
             <h2 id="steps-title">Daily steps</h2>
@@ -77,7 +84,7 @@
               <button id="save-steps" type="submit">Save daily steps</button>
               <p id="steps-status" class="status" role="status" aria-live="polite"></p>
             </form>
-            <h3>Recent step entries</h3><ul id="steps-list" class="log-list"><li>Loading…</li></ul>
+            <h3>Recent step entries</h3><ul id="steps-list" class="log-list"><li>Loading…</li></ul><h3>Steps over the last 7 days</h3><div id="steps-chart" class="bar-chart" role="img" aria-label="Daily steps for the past 7 days">Loading chart…</div>
           </section>
           <section class="panel" aria-labelledby="exercise-title">
             <h2 id="exercise-title">Exercise and movement</h2>
@@ -94,7 +101,7 @@
               <button id="save-exercise" type="submit">Save exercise</button>
               <p id="exercise-status" class="status" role="status" aria-live="polite"></p>
             </form>
-            <h3>Recent exercise entries</h3><ul id="exercise-list" class="log-list"><li>Loading…</li></ul>
+            <h3>Recent exercise entries</h3><ul id="exercise-list" class="log-list"><li>Loading…</li></ul><h3>Exercise minutes over the last 7 days</h3><div id="exercise-chart" class="bar-chart" role="img" aria-label="Exercise minutes per day for the past 7 days">Loading chart…</div>
           </section>
         </div>
       </div>
@@ -147,7 +154,7 @@
       var parts = [];
       (resource.component || []).forEach(function (component) {
         var coding = component.code && component.code.coding && component.code.coding[0];
-        if (coding && coding.code === "meal-type") parts.push(coding.display || component.valueString || "");
+        if (coding && coding.code === "meal-type") parts.push(component.valueString || coding.display || "");
         if (coding && coding.code === "carbohydrate-grams" && component.valueQuantity && component.valueQuantity.value != null) parts.push(component.valueQuantity.value + " g carbohydrate");
       });
       return parts.filter(Boolean).join(" · ");
@@ -189,6 +196,100 @@
       if (!foodItems.length) food.textContent = "None recorded";
       if (!stepItems.length) steps.textContent = "None recorded";
       if (!exerciseItems.length) exercise.textContent = "None recorded";
+      renderBarChart("food-chart", mealChartValues(foodItems), "entries");
+      renderBarChart("steps-chart", stepsChartValues(stepItems), "steps");
+      renderBarChart("exercise-chart", exerciseChartValues(exerciseItems), "min");
+    }
+
+    // This reads the effectiveDateTime or issued date on an Observation; students should see each daily total placed on the right day.
+    function trackerDayKey(resource) {
+      var rawDate = resource && (resource.effectiveDateTime || resource.issued);
+      var date = rawDate ? new Date(rawDate) : null;
+      if (!date || isNaN(date.getTime())) return "";
+      return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+    }
+
+    // This creates the previous seven local calendar dates; students should see a consistent one-week chart including days with no entries.
+    function trackerWeekDays() {
+      var today = new Date();
+      var days = [];
+      for (var offset = 6; offset >= 0; offset -= 1) {
+        var date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset, 12);
+        days.push({ key: [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-"), label: date.toLocaleDateString(undefined, { weekday: "short" }) });
+      }
+      return days;
+    }
+
+    // This reads food meal-type components and counts breakfast, lunch, dinner, snacks, and drinks from the last week; students should see which meal categories they logged.
+    function mealChartValues(items) {
+      var allowed = ["Breakfast", "Lunch", "Dinner", "Snack", "Drink"];
+      var totals = {};
+      allowed.forEach(function (meal) { totals[meal] = 0; });
+      var days = trackerWeekDays();
+      var firstDay = days[0].key;
+      items.forEach(function (item) {
+        if (trackerDayKey(item) < firstDay) return;
+        (item.component || []).forEach(function (component) {
+          var coding = component.code && component.code.coding && component.code.coding[0];
+          var meal = component.valueString || (coding && coding.display);
+          if (coding && coding.code === "meal-type" && allowed.indexOf(meal) !== -1) totals[meal] += 1;
+        });
+      });
+      return allowed.map(function (label) { return { label: label, value: totals[label] }; });
+    }
+
+    // This reads daily-step Observation.valueQuantity.value and effectiveDateTime; students should see the latest step total entered for each of the past seven days.
+    function stepsChartValues(items) {
+      var latestByDay = {};
+      items.forEach(function (item) {
+        var day = trackerDayKey(item);
+        if (!day) return;
+        if (!latestByDay[day] || new Date(item.effectiveDateTime || item.issued) > new Date(latestByDay[day].effectiveDateTime || latestByDay[day].issued)) latestByDay[day] = item;
+      });
+      return trackerWeekDays().map(function (day) {
+        var item = latestByDay[day.key];
+        return { label: day.label, value: item && item.valueQuantity && item.valueQuantity.value != null ? Number(item.valueQuantity.value) : 0 };
+      });
+    }
+
+    // This reads exercise Observation.valueQuantity.value and date; students should see total exercise minutes for each of the past seven days.
+    function exerciseChartValues(items) {
+      var totals = {};
+      items.forEach(function (item) {
+        var day = trackerDayKey(item);
+        var quantity = item.valueQuantity;
+        if (day && quantity && quantity.value != null) totals[day] = (totals[day] || 0) + Number(quantity.value);
+      });
+      return trackerWeekDays().map(function (day) { return { label: day.label, value: Math.round((totals[day.key] || 0) * 10) / 10 }; });
+    }
+
+    // This draws labeled bars from the weekly Observation values; students should see both the numbers and a visual comparison, including zero-value days.
+    function renderBarChart(elementId, values, unit) {
+      var chart = document.getElementById(elementId);
+      chart.textContent = "";
+      var max = Math.max.apply(null, values.map(function (item) { return item.value; })) || 1;
+      chart.setAttribute("aria-label", values.map(function (item) { return item.label + ": " + item.value + " " + unit; }).join("; "));
+      values.forEach(function (item) {
+        var column = document.createElement("div");
+        column.className = "chart-column";
+        var number = document.createElement("span");
+        number.className = "chart-value";
+        number.textContent = String(item.value);
+        var track = document.createElement("span");
+        track.className = "chart-track";
+        var bar = document.createElement("span");
+        bar.className = "chart-bar";
+        bar.style.height = Math.max(item.value ? 5 : 1, item.value / max * 100) + "%";
+        bar.setAttribute("aria-hidden", "true");
+        track.appendChild(bar);
+        var label = document.createElement("span");
+        label.className = "chart-label";
+        label.textContent = item.label;
+        column.appendChild(number);
+        column.appendChild(track);
+        column.appendChild(label);
+        chart.appendChild(column);
+      });
     }
 
     // This checks Observation.code.coding for a system and code; students should see food, steps, and exercise separated into their matching lists.
