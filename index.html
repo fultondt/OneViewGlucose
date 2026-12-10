@@ -160,7 +160,26 @@
       <div id="error" class="status error" role="alert" hidden></div>
 
       <section aria-labelledby="identity-title">
+        <h2 id="identity-title">Patient demographics</h2>
         <div id="identity" class="identity" aria-live="polite"></div>
+        <div class="entry-actions">
+          <button id="toggle-address-form" type="button" aria-expanded="false" aria-controls="address-form">Update address</button>
+        </div>
+        <form id="address-form" class="entry-form" hidden>
+          <div class="entry-fields">
+            <div class="entry-field"><label for="address-line1">Street address</label><input id="address-line1" name="line1" autocomplete="address-line1" required></div>
+            <div class="entry-field"><label for="address-line2">Apartment, suite, or unit (optional)</label><input id="address-line2" name="line2" autocomplete="address-line2"></div>
+            <div class="entry-field"><label for="address-city">City or town</label><input id="address-city" name="city" autocomplete="address-level2" required></div>
+            <div class="entry-field"><label for="address-state">State or province (optional)</label><input id="address-state" name="state" autocomplete="address-level1"></div>
+            <div class="entry-field"><label for="address-postal">ZIP or postal code</label><input id="address-postal" name="postalCode" autocomplete="postal-code" required></div>
+            <div class="entry-field"><label for="address-country">Country</label><input id="address-country" name="country" autocomplete="country-name" required></div>
+          </div>
+          <div class="entry-actions">
+            <button id="save-address" type="submit">Save address</button>
+            <button id="cancel-address" class="secondary" type="button">Cancel</button>
+          </div>
+        </form>
+        <p id="address-status" role="status" aria-live="polite"></p>
       </section>
       <section class="results" aria-labelledby="overview-title">
         <h2 id="overview-title">At a glance</h2>
@@ -1465,6 +1484,70 @@
       return labels.length ? labels.join("; ") : "Not recorded";
     }
 
+    // This reads the current home address from Patient.address and fills the edit fields; students should see the saved address ready to change.
+    function populateAddressForm() {
+      var patient = patientRecordData && patientRecordData.patient;
+      var addresses = Array.isArray(patient && patient.address) ? patient.address : [];
+      var address = addresses.filter(function (item) { return item && item.use === "home"; })[0] || addresses[0] || {};
+      var lines = Array.isArray(address.line) ? address.line : [];
+      document.getElementById("address-line1").value = lines[0] || "";
+      document.getElementById("address-line2").value = lines[1] || "";
+      document.getElementById("address-city").value = address.city || "";
+      document.getElementById("address-state").value = address.state || "";
+      document.getElementById("address-postal").value = address.postalCode || "";
+      document.getElementById("address-country").value = address.country || "";
+    }
+
+    // This reads the entered street, city, region, postal code, and country, then updates Patient.address; students should see the new home address in demographics after saving.
+    function savePatientAddress(event) {
+      event.preventDefault();
+      var form = document.getElementById("address-form");
+      if (!form.reportValidity()) return;
+      var status = document.getElementById("address-status");
+      var button = document.getElementById("save-address");
+      var patient = patientRecordData && patientRecordData.patient;
+      if (!authorizedClient || !patient) {
+        status.textContent = "Your patient record is not ready. Wait for loading to finish, then try again.";
+        return;
+      }
+      var line1 = document.getElementById("address-line1").value.trim();
+      var line2 = document.getElementById("address-line2").value.trim();
+      var city = document.getElementById("address-city").value.trim();
+      var state = document.getElementById("address-state").value.trim();
+      var postalCode = document.getElementById("address-postal").value.trim();
+      var country = document.getElementById("address-country").value.trim();
+      var addressText = [line1, line2, city, state, postalCode, country].filter(Boolean).join(", ");
+      var updatedPatient = JSON.parse(JSON.stringify(patient));
+      var addresses = Array.isArray(updatedPatient.address) ? updatedPatient.address.slice() : [];
+      var homeIndex = addresses.findIndex(function (item) { return item && item.use === "home"; });
+      var homeAddress = homeIndex >= 0 ? Object.assign({}, addresses[homeIndex]) : { use: "home" };
+      homeAddress.use = "home";
+      homeAddress.type = homeAddress.type || "physical";
+      homeAddress.line = [line1, line2].filter(Boolean);
+      homeAddress.city = city;
+      if (state) homeAddress.state = state;
+      else delete homeAddress.state;
+      homeAddress.postalCode = postalCode;
+      homeAddress.country = country;
+      homeAddress.text = addressText;
+      if (homeIndex >= 0) addresses[homeIndex] = homeAddress;
+      else addresses.push(homeAddress);
+      updatedPatient.address = addresses;
+
+      status.textContent = "Saving your address…";
+      button.disabled = true;
+      authorizedClient.update(updatedPatient).then(function (savedPatient) {
+        patientRecordData.patient = savedPatient || updatedPatient;
+        renderIdentity(patientRecordData.patient);
+        form.reset();
+        form.hidden = true;
+        document.getElementById("toggle-address-form").setAttribute("aria-expanded", "false");
+        document.getElementById("address-status").textContent = "Your address was updated in the patient record.";
+      }).catch(function () {
+        status.textContent = "We could not update your address. Check that the FHIR server allows Patient updates, then try again.";
+      }).finally(function () { button.disabled = false; });
+    }
+
     // This formats Patient.birthDate as a readable calendar date without shifting time zones; students should see a familiar date or “Not recorded”.
     function formatPatientBirthDate(birthDate) {
       if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return "Not recorded";
@@ -2184,7 +2267,16 @@
     document.getElementById("bp-form").addEventListener("submit", saveBloodPressure);
     document.getElementById("toggle-bp-form").addEventListener("click", function () { toggleEntryForm("toggle-bp-form", "bp-form", "bp-systolic"); });
     document.getElementById("cancel-bp").addEventListener("click", function () { cancelEntryForm("bp-form", "toggle-bp-form"); });
-    document.getElementById("contact-form").addEventListener("submit", saveEmergencyContact);
+    document.getElementById("address-form").addEventListener("submit", savePatientAddress);
+    document.getElementById("toggle-address-form").addEventListener("click", function () {
+      if (document.getElementById("address-form").hidden) populateAddressForm();
+      toggleEntryForm("toggle-address-form", "address-form", "address-line1");
+    });
+    document.getElementById("cancel-address").addEventListener("click", function () {
+      cancelEntryForm("address-form", "toggle-address-form");
+      document.getElementById("address-status").textContent = "";
+    });
+        document.getElementById("contact-form").addEventListener("submit", saveEmergencyContact);
     document.getElementById("toggle-contact-form").addEventListener("click", function () { toggleEntryForm("toggle-contact-form", "contact-form", "contact-name"); });
     document.getElementById("cancel-contact").addEventListener("click", function () { cancelEntryForm("contact-form", "toggle-contact-form"); });
     document.getElementById("practitioner-form").addEventListener("submit", savePractitioner);
