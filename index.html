@@ -309,8 +309,9 @@
               <input type="hidden" name="field_erp_address_administrative_area" value="All">
               <div class="entry-actions"><button type="submit">Search ADA programs</button><button type="reset" class="secondary">Clear search</button></div>
             </form>
-            <p class="metric-help">ADA search results appear in the embedded results area below. <a href="https://diabetes.org/tools-resources/diabetes-education-programs" target="_blank" rel="noopener noreferrer">Open ADA search in a new tab</a>.</p>
-            <div class="ada-results-frame"><iframe name="ada-program-results" title="ADA diabetes education program search results" src="about:blank" loading="lazy"></iframe></div>
+            <p id="ada-search-status" class="metric-help" role="status" aria-live="polite">After a search, ADA program results will appear below. If they do not load here, open the ADA search page directly.</p>
+            <div class="ada-results-frame"><iframe id="ada-program-results" name="ada-program-results" title="ADA diabetes education program search results" src="about:blank" loading="lazy" hidden></iframe></div>
+            <p><a href="https://diabetes.org/tools-resources/diabetes-education-programs" target="_blank" rel="noopener noreferrer">Open ADA search in a new tab</a></p>
           </li>
           <li>
             <a href="https://findahealthcenter.hrsa.gov/?os=os" target="_blank" rel="noopener noreferrer">Find a nearby health center on a map (HRSA)</a>
@@ -455,6 +456,14 @@
     }
 
     document.getElementById("clinic-search-form").addEventListener("submit", searchHealthCenters);
+
+    // This prepares the result panel for the ADA GET search using the entered ZIP code and radius; students should see the ADA results panel become available below the form.
+    function showAdaProgramResults() {
+      document.getElementById("ada-program-results").hidden = false;
+      document.getElementById("ada-search-status").textContent = "Loading ADA program results below…";
+    }
+
+    document.getElementById("ada-education-form").addEventListener("submit", showAdaProgramResults);
 
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
