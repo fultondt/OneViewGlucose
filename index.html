@@ -1273,6 +1273,8 @@
         { label: "Date of birth", value: formatPatientBirthDate(patient.birthDate) },
         { label: "Age", value: formatAge(patient.birthDate) },
         { label: "Gender", value: formatGender(patient.gender) },
+        { label: "Race", value: formatPatientRaceEthnicity(patient, "http://hl7.org/fhir/us/core/StructureDefinition/us-core-race") },
+        { label: "Ethnicity", value: formatPatientRaceEthnicity(patient, "http://hl7.org/fhir/us/core/StructureDefinition/us-core-ethnicity") },
         { label: "Address", value: formatAddress(patient.address) }
       ];
       var details = document.createElement("dl");
@@ -1289,6 +1291,38 @@
         details.appendChild(group);
       });
       identity.appendChild(details);
+    }
+
+    // This reads the US Core race or ethnicity extension on Patient, including its text, category, and detailed fields; students should see the recorded label or “Not recorded”.
+    function formatPatientRaceEthnicity(patient, extensionUrl) {
+      var extensions = Array.isArray(patient && patient.extension) ? patient.extension : [];
+      var extension = extensions.filter(function (item) { return item && item.url === extensionUrl; })[0];
+      if (!extension) return "Not recorded";
+
+      var parts = Array.isArray(extension.extension) ? extension.extension : [];
+      var textPart = parts.filter(function (item) { return item && item.url === "text" && item.valueString; })[0];
+      if (textPart) return textPart.valueString;
+
+      var labels = [];
+      parts.filter(function (item) { return item && (item.url === "ombCategory" || item.url === "detailed"); })
+        .forEach(function (item) {
+          var concept = item.valueCodeableConcept;
+          var label = concept && concept.text;
+          if (!label && concept && Array.isArray(concept.coding)) {
+            label = concept.coding.map(function (coding) { return coding && (coding.display || coding.code); }).filter(Boolean).join(", ");
+          }
+          if (!label && item.valueCoding) label = item.valueCoding.display || item.valueCoding.code;
+          if (label && labels.indexOf(label) === -1) labels.push(label);
+        });
+
+      if (!labels.length && extension.valueCodeableConcept) {
+        var value = extension.valueCodeableConcept;
+        if (value.text) labels.push(value.text);
+        else if (Array.isArray(value.coding)) {
+          labels = value.coding.map(function (coding) { return coding && (coding.display || coding.code); }).filter(Boolean);
+        }
+      }
+      return labels.length ? labels.join("; ") : "Not recorded";
     }
 
     // This formats Patient.birthDate as a readable calendar date without shifting time zones; students should see a familiar date or “Not recorded”.
