@@ -381,8 +381,9 @@
           if (!features.length) {
             list.textContent = "";
             var emptyItem = document.createElement("li");
-            emptyItem.textContent = "No health centers were found for this ZIP code. Try a nearby ZIP code or use the HRSA locator above to search by city, state, or address.";
+            emptyItem.textContent = "No health centers were found for this ZIP code. Try a nearby ZIP code or use HRSA’s locator for this ZIP.";
             list.appendChild(emptyItem);
+            appendHrsaLocatorFallback(list, zip);
             status.textContent = "Search complete. No matching centers were found.";
             return;
           }
@@ -392,11 +393,24 @@
         .catch(function () {
           list.textContent = "";
           var errorItem = document.createElement("li");
-          errorItem.textContent = "The in-page ZIP search is unavailable right now. Use the HRSA locator link above to search by ZIP code, city, state, or address.";
+          errorItem.textContent = "The in-page ZIP search is unavailable right now.";
           list.appendChild(errorItem);
+          appendHrsaLocatorFallback(list, zip);
           status.textContent = "We could not load HRSA search results.";
         })
         .finally(function () { button.disabled = false; });
+    }
+
+    // This builds a direct HRSA locator link with the entered ZIP code; students should still be able to search if the in-page results service is unavailable.
+    function appendHrsaLocatorFallback(list, zip) {
+      var linkItem = document.createElement("li");
+      var link = document.createElement("a");
+      link.href = "https://findahealthcenter.hrsa.gov/?zip=" + encodeURIComponent(zip);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Search this ZIP on HRSA’s locator";
+      linkItem.appendChild(link);
+      list.appendChild(linkItem);
     }
 
     // This reads clinic fields from the HRSA search response and safely places them as text; students should see clinic addresses and available phone or website details inside the app.
