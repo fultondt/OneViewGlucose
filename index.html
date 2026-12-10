@@ -459,9 +459,11 @@
     // This searches only Observation for the authorized patient and the six requested LOINC codes; students should see the newest matching measurement for each requested result.
     function searchObservations(client, patientId) {
       var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "2339-0", "2345-7", "41653-7", "14743-9", "4548-4", "29463-7", "41950-7", "55411-3"];
+      var codeTokens = codes.map(function (code) { return "http://loinc.org|" + code; });
+      codeTokens.push("https://fultondt.github.io/OneViewGlucose/CodeSystem/patient-tracker|food-intake");
       var query = new URLSearchParams({
         patient: patientId,
-        code: codes.map(function (code) { return "http://loinc.org|" + code; }).join(","),
+        code: codeTokens.join(","),
         "_sort": "-date",
         "_count": "100"
       });
@@ -690,7 +692,7 @@
         { label: "A1C", codes: ["4548-4"], wholeNumber: false },
         { label: "HDL", codes: ["2085-9"], wholeNumber: true }
       ];
-      document.getElementById("empty-state").hidden = observations.length > 0 || searchFailed;
+      document.getElementById("empty-state").hidden = observations.filter(function (item) { return !hasLoincCode(item, "41950-7") && !hasLoincCode(item, "55411-3") && !(item.code && item.code.coding && item.code.coding.some(function (coding) { return coding.system === "https://fultondt.github.io/OneViewGlucose/CodeSystem/patient-tracker" && coding.code === "food-intake"; })); }).length > 0 || searchFailed;
       definitions.forEach(function (definition) {
         var matching = observations.filter(function (item) {
           return definition.codes.some(function (code) { return hasLoincCode(item, code); });
