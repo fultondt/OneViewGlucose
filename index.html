@@ -63,6 +63,13 @@
     .result-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
     .result-list li { padding: .85rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
     .clinic-results { margin: .5rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+    .overview-links { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .overview-links a { display: inline-block; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .45rem; background: #fff; font-weight: 650; }
+    .help-glossary { display: grid; grid-template-columns: minmax(8rem, .35fr) 1fr; gap: .45rem .9rem; margin: .8rem 0; }
+    .help-glossary dt { font-weight: 700; }
+    .help-glossary dd { margin: 0; }
+    details summary { cursor: pointer; font-weight: 700; }
+    @media (max-width: 36rem) { .help-glossary { grid-template-columns: 1fr; gap: .1rem; } }
     .clinic-results li { padding: .75rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
     .clinic-card strong { display: block; }
     .clinic-card p { margin: .2rem 0; }
@@ -140,6 +147,18 @@
         <h2 id="identity-title">Patient</h2>
         <div id="identity" class="identity" aria-live="polite"></div>
       </section>
+      <section class="results" aria-labelledby="overview-title">
+        <h2 id="overview-title">At a glance</h2>
+        <p class="detail">Use these links to go straight to the information you need.</p>
+        <nav aria-label="Health record sections" class="overview-links">
+          <a href="#results-title">Recent results</a>
+          <a href="#goals-title">Goals</a>
+          <a href="#activity-tracker-title">Food and activity</a>
+          <a href="#contacts-title">Emergency contacts</a>
+          <a href="#share-title">Sharing</a>
+        </nav>
+        <p id="record-updated" class="metric-help">Checking when this record was refreshed…</p>
+      </section>
       <div class="contact-insurance-grid">
         <section class="results" aria-labelledby="contacts-title">
                 <h2 id="contacts-title">Emergency and other contacts</h2>
@@ -196,6 +215,7 @@
         <p class="metric-help">You can also save a blood pressure reading in mmHg to this patient’s record.</p>
         <p class="metric-help">Add your height and weight to calculate BMI. Height is entered in inches and weight in pounds.</p>
         <p class="metric-help">A red “High” label appears when the health record marks a result high or the value is above its provided reference range. BMI is calculated here and has no range-based high label.</p>
+        <p class="metric-help">“Source” explains whether a value came from the connected record, was entered in this app, or was calculated here. Dates show when a measurement was recorded; “Record refreshed” shows when this page finished loading.</p>
         <div class="entry-actions measurement-actions" aria-label="Add a measurement">
           <button id="toggle-body-measurements" type="button" aria-expanded="false" aria-controls="body-measurements-form">Add height and weight</button>
           <button id="toggle-bp-form" type="button" aria-expanded="false" aria-controls="bp-form">Add blood pressure</button>
@@ -272,9 +292,9 @@
         <div id="results" class="result-grid">
           <article class="metric-card" data-result="Glucose"><h3>Glucose</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-source"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="A1C"><h3>A1C</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-source"></p><div class="trend"></div></article>
-          <article class="metric-card" data-result="Blood pressure"><h3>Blood pressure</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
+          <article class="metric-card" data-result="Blood pressure"><h3>Blood pressure</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-source"></p><div class="trend"></div></article>
           <article class="metric-card" data-result="HDL"><h3>HDL cholesterol</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><div class="trend"></div></article>
-          <article class="metric-card" data-result="BMI"><h3>Body mass index (BMI)</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-help">Calculated from your latest recorded height and weight.</p></article>
+          <article class="metric-card" data-result="BMI"><h3>Body mass index (BMI)</h3><p class="metric-value">Loading…</p><p class="metric-date"></p><p class="metric-source"></p><p class="metric-help">Calculated from your latest recorded height and weight.</p></article>
         </div>
       </section>
 
@@ -342,7 +362,7 @@
 
       <section class="share-area" aria-labelledby="share-title">
         <h2 id="share-title">Create a secure share link</h2>
-        <p class="share-note">Create an encrypted copy of this record and a QR code for a trusted person. Anyone with the link may be able to view the shared record, so share it carefully.</p>
+        <p class="share-note">This creates an encrypted copy of the information currently shown here and uploads it to the sharing service. Anyone who gets the link or QR code may be able to view sensitive health details. Share it only with someone you trust and avoid posting it publicly. The page does not provide a way to revoke a link after it is created.</p>
         <p><button id="create-link" type="button">Create secure QR link</button></p>
         <p id="share-status" role="status" aria-live="polite"></p>
         <p><a id="share-url" href="#" target="_blank" rel="noopener noreferrer" hidden>Open secure patient record</a></p>
@@ -351,6 +371,20 @@
         <div id="qr" hidden aria-label="QR code for the secure patient record"></div>
       </section>
 
+      <section class="results" aria-labelledby="help-title">
+        <h2 id="help-title">Quick help</h2>
+        <details>
+          <summary>What do these terms mean?</summary>
+          <dl class="help-glossary">
+            <dt>A1C</dt><dd>A blood test that estimates average blood sugar over roughly the past three months.</dd>
+            <dt>BMI</dt><dd>A number calculated from height and weight. It is one health measure and does not describe health by itself.</dd>
+            <dt>Blood pressure</dt><dd>The top number is systolic pressure; the bottom number is diastolic pressure. mmHg is the unit used for these readings.</dd>
+            <dt>FHIR</dt><dd>A standard format that lets health systems share health information with an app you authorize.</dd>
+            <dt>High label</dt><dd>This label reflects a high flag or reference range supplied with the record. Ask your care team what a result means for you.</dd>
+          </dl>
+        </details>
+        <p class="detail">This app helps organize health information. It is not a diagnosis or a substitute for care from your health team. For urgent symptoms, contact emergency services or your local urgent-care service.</p>
+      </section>
       <footer><a href="./" id="sign-out">Sign out</a></footer>
     </section>
   </main>
@@ -519,8 +553,10 @@
             sections = sections.concat(providerSections);
             patientRecordData = { patient: patient, sections: sections };
             document.getElementById("loading").hidden = true;
+            var refreshedAt = new Date().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+            document.getElementById("record-updated").textContent = "Record refreshed: " + refreshedAt + ". Dates on results show when those measurements were recorded.";
             if (sections.some(function (section) { return section.failed; })) {
-              showError("Some patient information could not be loaded. Other available sections are still shown.");
+              showError("Some patient information could not be loaded. Other available sections are still shown. Check your connection or sign in again to retry.");
             }
             sections.forEach(function (section) {
               if (section.key === "observations") renderResults(section.items, section.failed);
@@ -691,7 +727,7 @@
           if (period.length) extra.push("Coverage period: " + period.join(" to "));
         }
       }
-      var details = [status, date ? new Date(date).toLocaleDateString() : ""].filter(Boolean).concat(extra);
+      var details = [status, date ? "Recorded: " + new Date(date).toLocaleDateString() : ""].filter(Boolean).concat(extra);
       return (label || "Record") + (details.length ? " — " + details.join(" · ") : "");
     }
 
@@ -905,13 +941,25 @@
         { label: "A1C", codes: ["4548-4"], wholeNumber: false },
         { label: "HDL", codes: ["2085-9"], wholeNumber: true }
       ];
-      document.getElementById("empty-state").hidden = observations.filter(function (item) { return !hasLoincCode(item, "41950-7") && !hasLoincCode(item, "55411-3") && !(item.code && item.code.coding && item.code.coding.some(function (coding) { return coding.system === "https://fultondt.github.io/OneViewGlucose/CodeSystem/patient-tracker" && coding.code === "food-intake"; })); }).length > 0 || searchFailed;
+      var noMatchingResults = observations.filter(function (item) { return !hasLoincCode(item, "41950-7") && !hasLoincCode(item, "55411-3") && !(item.code && item.code.coding && item.code.coding.some(function (coding) { return coding.system === "https://fultondt.github.io/OneViewGlucose/CodeSystem/patient-tracker" && coding.code === "food-intake"; })); }).length === 0;
+      var emptyState = document.getElementById("empty-state");
+      emptyState.hidden = !noMatchingResults && !searchFailed;
+      emptyState.textContent = searchFailed
+        ? "Recent results could not be loaded. Your identity and other available sections are still shown."
+        : "No matching recent results are recorded yet. Add a reading or check again later.";
       definitions.forEach(function (definition) {
         var matching = observations.filter(function (item) {
           return definition.codes.some(function (code) { return hasLoincCode(item, code); });
         });
         var resource = latestObservation(matching);
-        var source = definition.label === "Glucose" && resource && (hasLoincCode(resource, "41653-7") || hasLoincCode(resource, "14743-9")) ? "Entered through this app" : "";
+        var enteredHere = resource && (
+          hasLoincCode(resource, "41653-7") ||
+          hasLoincCode(resource, "14743-9") ||
+          (Array.isArray(resource.performer) && resource.performer.some(function (item) {
+            return item && item.reference === "Patient/" + (authorizedClient && authorizedClient.patient.id);
+          }))
+        );
+        var source = !resource ? "Source: no matching record available" : enteredHere ? "Source: entered through this app and saved to the patient record" : "Source: connected patient record";
         setResult(definition.label, quantityText(resource, definition.wholeNumber), resultDate(resource), matching, definition.wholeNumber, source);
       });
       var pressureItems = observations.filter(function (item) {
@@ -919,7 +967,11 @@
       });
       var bloodPressure = bloodPressureText(observations);
       var hasBloodPressure = pressureItems.length > 0;
-      setResult("Blood pressure", hasBloodPressure ? bloodPressure.value : "No result recorded", bloodPressure.date, []);
+      var pressureResource = latestObservation(pressureItems);
+      var pressureSource = pressureResource && pressureResource.performer && pressureResource.performer.some(function (item) { return item && item.reference === "Patient/" + (authorizedClient && authorizedClient.patient.id); })
+        ? "Source: entered through this app and saved to the patient record"
+        : "Source: connected patient record";
+      setResult("Blood pressure", hasBloodPressure ? bloodPressure.value : "No result recorded", bloodPressure.date, pressureItems, true, pressureSource);
       renderBmi(observations, searchFailed);
       var pressureCard = document.querySelector('[data-result="Blood pressure"]');
       setHighIndicator(pressureCard, bloodPressureIsHigh(observations));
@@ -1802,6 +1854,7 @@
       setHighIndicator(card, false);
       var valueNode = card.querySelector(".metric-value");
       var dateNode = card.querySelector(".metric-date");
+      card.querySelector(".metric-source").textContent = "Source: calculated here from recorded height and weight";
       var heights = observations.filter(function (item) { return hasLoincCode(item, "8302-2"); });
       var weights = observations.filter(function (item) { return hasLoincCode(item, "29463-7"); });
       var height = latestObservation(heights);
@@ -1809,6 +1862,7 @@
       if (searchFailed) {
         valueNode.textContent = "Could not load measurements";
         dateNode.textContent = "";
+        card.querySelector(".metric-source").textContent = "Source: recent results could not be loaded";
         return;
       }
       var heightMeters = quantityInMeters(height);
@@ -1816,6 +1870,7 @@
       if (!height || !weight) {
         valueNode.textContent = "Not recorded";
         dateNode.textContent = "Add both height and weight to calculate BMI.";
+        card.querySelector(".metric-source").textContent = "Source: calculated from recorded measurements";
         return;
       }
       if (!heightMeters || !weightKg) {
@@ -1825,6 +1880,7 @@
       }
       var bmi = weightKg / (heightMeters * heightMeters);
       valueNode.textContent = bmi.toFixed(2) + " kg/m²";
+      card.querySelector(".metric-source").textContent = "Source: calculated here from recorded height and weight";
       var heightDate = resultDate(height);
       var weightDate = resultDate(weight);
       dateNode.textContent = [heightDate && "Height: " + heightDate, weightDate && "Weight: " + weightDate].filter(Boolean).join(" · ");
@@ -1854,6 +1910,7 @@
         status: "final",
         code: { coding: [{ system: "http://loinc.org", code: "8302-2", display: "Body height" }] },
         subject: { reference: patientReference },
+        performer: [{ reference: patientReference }],
         effectiveDateTime: date,
         valueQuantity: { value: Number(document.getElementById("height-value").value), unit: "in", system: "http://unitsofmeasure.org", code: "[in_i]" }
       };
@@ -1862,6 +1919,7 @@
         status: "final",
         code: { coding: [{ system: "http://loinc.org", code: "29463-7", display: "Body weight" }] },
         subject: { reference: patientReference },
+        performer: [{ reference: patientReference }],
         effectiveDateTime: date,
         valueQuantity: { value: Number(document.getElementById("weight-value").value), unit: "lb", system: "http://unitsofmeasure.org", code: "[lb_av]" }
       };
