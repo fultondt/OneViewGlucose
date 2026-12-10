@@ -1308,7 +1308,7 @@
       var avatar = document.createElement("div");
       avatar.className = "patient-photo";
       var patientName = formatName(patient);
-      var names = patientName.split(/\\s+/).filter(Boolean);
+      var names = patientName.split(/\s+/).filter(Boolean);
       var initials = names.length > 1
         ? names[0].charAt(0) + names[names.length - 1].charAt(0)
         : (names[0] ? names[0].slice(0, 2) : "?");
@@ -1319,7 +1319,7 @@
 
       var photos = Array.isArray(patient && patient.photo) ? patient.photo : [];
       var photo = photos.filter(function (item) {
-        return item && item.data && /^image\\/(png|jpeg|gif|webp)$/i.test(item.contentType || "") && item.data.length <= 5000000;
+        return item && item.data && /^image\/(png|jpeg|gif|webp)$/i.test(item.contentType || "") && item.data.length <= 5000000;
       })[0];
       if (photo) {
         var image = document.createElement("img");
