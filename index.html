@@ -49,8 +49,6 @@
     .resource-details div { min-width: 0; }
     .resource-details dt { color: var(--muted); font-size: .88rem; font-weight: 650; }
     .resource-details dd { margin: .1rem 0 0; overflow-wrap: anywhere; }
-    .ada-results-frame { width: 100%; margin-top: .75rem; border: 1px solid var(--line); border-radius: .55rem; overflow: hidden; background: #fff; }
-    .ada-results-frame iframe { display: block; width: 100%; height: min(22rem, 55vh); min-height: 18rem; border: 0; background: #fff; }
     .results { margin-top: 1rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: .8rem; background: #fbfdff; }
     .contact-insurance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
     .result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
@@ -298,21 +296,7 @@
             <a href="https://www.cdc.gov/diabetes/education-support-programs/" target="_blank" rel="noopener noreferrer">Diabetes self-management education and support (CDC)</a>
             <p class="metric-help">Learn about education and support services that can help build practical diabetes-care skills.</p>
           </li>
-          <li>
-            <a href="https://diabetes.org/tools-resources/diabetes-education-programs" target="_blank" rel="noopener noreferrer">Find diabetes education and care near you (ADA)</a>
-            <p class="metric-help">Search the ADA-recognized programs by ZIP code and radius. Results load in this page.</p>
-            <form id="ada-education-form" class="entry-form" action="https://diabetes.org/tools-resources/diabetes-education-programs" method="get" target="ada-program-results">
-              <div class="entry-fields">
-                <div class="entry-field"><label for="ada-search-radius">Search radius</label><select id="ada-search-radius" name="field_geocoding_field_proximity[value]"><option value="5">5 miles</option><option value="25" selected>25 miles</option><option value="50">50 miles</option><option value="75">75 miles</option><option value="100">100 miles</option><option value="250">250 miles</option></select></div>
-                <div class="entry-field"><label for="ada-search-zip">From ZIP code</label><input id="ada-search-zip" name="field_geocoding_field_proximity[source_configuration][origin_address]" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="5-digit ZIP code" required></div>
-              </div>
-              <input type="hidden" name="field_erp_address_administrative_area" value="All">
-              <div class="entry-actions"><button type="submit">Search ADA programs</button><button type="reset" class="secondary">Clear search</button></div>
-            </form>
-            <p id="ada-search-status" class="metric-help" role="status" aria-live="polite">After a search, ADA program results will appear below. If they do not load here, open the ADA search page directly.</p>
-            <div class="ada-results-frame"><iframe id="ada-program-results" name="ada-program-results" title="ADA diabetes education program search results" src="about:blank" loading="eager" hidden></iframe></div>
-            <p><a href="https://diabetes.org/tools-resources/diabetes-education-programs" target="_blank" rel="noopener noreferrer">Open ADA search in a new tab</a></p>
-          </li>
+
           <li>
             <a href="https://findahealthcenter.hrsa.gov/?os=os" target="_blank" rel="noopener noreferrer">Find a nearby health center on a map (HRSA)</a>
             <p class="metric-help">Search community health centers by city, state, ZIP code, or address, then contact a center about diabetes services. The locator and map are provided by HRSA.</p>
@@ -456,14 +440,6 @@
     }
 
     document.getElementById("clinic-search-form").addEventListener("submit", searchHealthCenters);
-
-    // This prepares the result panel for the ADA GET search using the entered ZIP code and radius; students should see the ADA results panel become available below the form.
-    function showAdaProgramResults() {
-      document.getElementById("ada-program-results").hidden = false;
-      document.getElementById("ada-search-status").textContent = "Loading ADA program results below…";
-    }
-
-    document.getElementById("ada-education-form").addEventListener("submit", showAdaProgramResults);
 
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
