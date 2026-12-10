@@ -82,8 +82,6 @@
     #share-link { display: block; width: 100%; min-height: 4.5rem; margin-top: .75rem; padding: .65rem; border: 1px solid #aebdca; border-radius: .45rem; color: var(--ink); background: #fff; font: inherit; }
     #qr { width: fit-content; max-width: 100%; margin-top: .75rem; padding: .5rem; border: 1px solid var(--line); border-radius: .5rem; background: #fff; }
     #qr img, #qr canvas { display: block; max-width: 100%; height: auto; }
-    .locator-frame { width: min(100%, 42rem); overflow-x: auto; margin-top: .75rem; border: 1px solid var(--line); border-radius: .55rem; background: #fff; }
-    .locator-frame iframe { display: block; width: 100%; min-width: 20rem; max-width: 100%; height: 24rem; border: 0; }
     .clinic-card { padding: .75rem 0; border-bottom: 1px solid var(--line); }
     .clinic-card strong { display: block; }
     .clinic-card p { margin: .2rem 0; }
@@ -301,11 +299,7 @@
               <p id="clinic-search-status" class="metric-help" role="status" aria-live="polite"></p>
             </form>
             <ul id="clinic-results" class="result-list" aria-live="polite"><li>Enter a ZIP code to find nearby health centers.</li></ul>
-            <h3>HRSA interactive map</h3>
-            <p class="metric-help">Use the embedded map to explore locations visually. The search above keeps clinic names and contact details on this page.</p>
-            <div class="locator-frame">
-              <iframe src="https://data.hrsa.gov/widgets/FindAHealthCenter/en/index.html" width="334" height="310" title="HRSA Find a Health Center location search" loading="lazy" scrolling="yes">Your browser does not support embedded content. <a href="https://findahealthcenter.hrsa.gov/?os=os" target="_blank" rel="noopener noreferrer">Open the HRSA health center map</a>.</iframe>
-            </div>
+
           </li>
           <li>
             <a href="https://www.niddk.nih.gov/health-information/diabetes/overview/managing-diabetes" target="_blank" rel="noopener noreferrer">Managing diabetes (NIDDK)</a>
