@@ -1234,7 +1234,7 @@
 
     // This formats Patient.birthDate as a readable calendar date without shifting time zones; students should see a familiar date or “Not recorded”.
     function formatPatientBirthDate(birthDate) {
-      if (!birthDate || !/^\\d{4}-\\d{2}-\\d{2}$/.test(birthDate)) return "Not recorded";
+      if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return "Not recorded";
       var parts = birthDate.split("-").map(Number);
       return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
     }
@@ -1254,8 +1254,8 @@
       if (address.text) return address.text;
       var lines = Array.isArray(address.line) ? address.line.filter(Boolean) : [];
       var locality = [address.city, address.state, address.postalCode].filter(Boolean).join(", ");
-      if (address.country) locality = locality ? locality + "\\n" + address.country : address.country;
-      return lines.concat(locality ? [locality] : []).join("\\n") || "Not recorded";
+      if (address.country) locality = locality ? locality + "\n" + address.country : address.country;
+      return lines.concat(locality ? [locality] : []).join("\n") || "Not recorded";
     }
 
     // This reads Patient.contact name, relationship, phone, and email fields; students should see any recorded contacts and tap-to-call or email links.
