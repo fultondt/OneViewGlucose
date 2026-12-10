@@ -370,7 +370,9 @@
         resultRecordCount: "100",
         f: "json"
       });
-      fetch("https://gisportal.hrsa.gov/server/rest/services/HealthCareFacilities/PrimaryHealthCareFacilities_FS/MapServer/0/query?" + query.toString())
+      var requestController = new AbortController();
+      var requestTimeout = setTimeout(function () { requestController.abort(); }, 10000);
+      fetch("https://gisportal.hrsa.gov/server/rest/services/HealthCareFacilities/PrimaryHealthCareFacilities_FS/MapServer/0/query?" + query.toString(), { signal: requestController.signal })
         .then(function (response) {
           if (!response.ok) throw new Error("HRSA search failed");
           return response.json();
@@ -393,12 +395,15 @@
         .catch(function () {
           list.textContent = "";
           var errorItem = document.createElement("li");
-          errorItem.textContent = "The in-page ZIP search is unavailable right now.";
+          errorItem.textContent = "The in-page ZIP search took too long or could not reach HRSA.";
           list.appendChild(errorItem);
           appendHrsaLocatorFallback(list, zip);
-          status.textContent = "We could not load HRSA search results.";
+          status.textContent = "We could not load HRSA results. Use the link below to continue your search.";
         })
-        .finally(function () { button.disabled = false; });
+        .finally(function () {
+          clearTimeout(requestTimeout);
+          button.disabled = false;
+        });
     }
 
     // This builds a direct HRSA locator link with the entered ZIP code; students should still be able to search if the in-page results service is unavailable.
