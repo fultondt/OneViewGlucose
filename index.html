@@ -165,7 +165,7 @@
                 <p class="detail">Contact details shown here come from the patient record.</p>
                 <ul id="patient-contacts" class="result-list"><li>Loading…</li></ul>
                 <div class="entry-actions">
-                  <button id="toggle-contact-form" type="button" aria-expanded="false" aria-controls="contact-form">Add emergency contact</button>
+                  <button id="toggle-contact-form" type="button" aria-expanded="false" aria-controls="contact-form">Add Emergency Contact</button>
                 </div>
                 <form id="contact-form" class="entry-form" hidden>
                   <div class="entry-fields">
@@ -186,7 +186,7 @@
                 <h2 id="coverage-title">Insurance coverage</h2>
                 <ul id="coverage" class="result-list"><li>Loading…</li></ul>
                 <div class="entry-actions">
-                  <button id="toggle-insurance-form" type="button" aria-expanded="false" aria-controls="insurance-form">Add insurance</button>
+                  <button id="toggle-insurance-form" type="button" aria-expanded="false" aria-controls="insurance-form">Add Insurance</button>
                 </div>
                 <form id="insurance-form" class="entry-form" hidden>
                   <div class="entry-fields">
@@ -217,18 +217,18 @@
         <p class="metric-help">A red “High” label appears when the health record marks a result high or the value is above its provided reference range. BMI is calculated here and has no range-based high label.</p>
         <p class="metric-help">“Source” explains whether a value came from the connected record, was entered in this app, or was calculated here. Dates show when a measurement was recorded; “Record refreshed” shows when this page finished loading.</p>
         <div class="entry-actions measurement-actions" aria-label="Add a measurement">
-          <button id="toggle-body-measurements" type="button" aria-expanded="false" aria-controls="body-measurements-form">Add height and weight</button>
-          <button id="toggle-bp-form" type="button" aria-expanded="false" aria-controls="bp-form">Add blood pressure</button>
-          <button id="toggle-glucose-form" type="button" aria-expanded="false" aria-controls="glucose-form">Add a glucose reading</button>
+          <button id="toggle-body-measurements" type="button" aria-expanded="false" aria-controls="body-measurements-form">Add Height and Weight</button>
+          <button id="toggle-bp-form" type="button" aria-expanded="false" aria-controls="bp-form">Add Blood Pressure</button>
+          <button id="toggle-glucose-form" type="button" aria-expanded="false" aria-controls="glucose-form">Add a Glucose Reading</button>
         </div>
         <form id="body-measurements-form" class="entry-form" hidden>
           <div class="entry-fields">
             <div class="entry-field"><label for="height-value">Height (in)</label><input id="height-value" name="height" type="number" min="12" max="106" step="0.1" required inputmode="decimal"></div>
             <div class="entry-field"><label for="weight-value">Weight (lb)</label><input id="weight-value" name="weight" type="number" min="2" max="1500" step="0.1" required inputmode="decimal"></div>
-            <div class="entry-field"><label for="body-measurements-date">Date and time</label><input id="body-measurements-date" name="date" type="datetime-local" required></div>
+            <div class="entry-field"><label for="body-measurements-date">Date and Time</label><input id="body-measurements-date" name="date" type="datetime-local" required></div>
           </div>
           <div class="entry-actions">
-            <button id="save-body-measurements" type="submit">Save height and weight</button>
+            <button id="save-body-measurements" type="submit">Save Height and Weight</button>
             <button id="cancel-body-measurements" class="secondary" type="button">Cancel</button>
           </div>
           <p id="body-measurements-status" role="status" aria-live="polite"></p>
