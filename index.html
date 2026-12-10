@@ -298,7 +298,7 @@
           </li>
 
           <li>
-            <a href="https://findahealthcenter.hrsa.gov/?os=os" target="_blank" rel="noopener noreferrer">Find a nearby health center on a map (HRSA)</a>
+            <a href="https://findahealthcenter.hrsa.gov/" target="_blank" rel="noopener noreferrer">Find a nearby health center on a map (HRSA)</a>
             <p class="metric-help">Search community health centers by city, state, ZIP code, or address, then contact a center about diabetes services. The locator and map are provided by HRSA.</p>
             <h3>Search nearby centers and view results here</h3>
             <p class="metric-help">Enter a U.S. ZIP code to show HRSA-supported health centers for that ZIP code below without leaving this page. Contact a center to ask whether it offers diabetes services.</p>
@@ -381,7 +381,7 @@
           if (!features.length) {
             list.textContent = "";
             var emptyItem = document.createElement("li");
-            emptyItem.textContent = "No health centers were found for this ZIP code. Try a nearby ZIP code or use the map below.";
+            emptyItem.textContent = "No health centers were found for this ZIP code. Try a nearby ZIP code or use the HRSA locator above to search by city, state, or address.";
             list.appendChild(emptyItem);
             status.textContent = "Search complete. No matching centers were found.";
             return;
@@ -392,7 +392,7 @@
         .catch(function () {
           list.textContent = "";
           var errorItem = document.createElement("li");
-          errorItem.textContent = "The in-page search is unavailable right now. Use the embedded HRSA map below or open the HRSA locator.";
+          errorItem.textContent = "The in-page ZIP search is unavailable right now. Use the HRSA locator link above to search by ZIP code, city, state, or address.";
           list.appendChild(errorItem);
           status.textContent = "We could not load HRSA search results.";
         })
