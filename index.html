@@ -96,6 +96,10 @@
     .entry-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; }
     .entry-field label { display: block; margin-bottom: .3rem; font-weight: 650; }
     .entry-field input, .entry-field select { width: 100%; min-height: 2.8rem; padding: .5rem .65rem; border: 1px solid #aebdca; border-radius: .45rem; color: var(--ink); background: #fff; font: inherit; }
+    .back-to-top { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 10; min-height: 2.75rem; padding: .65rem .95rem; border: 1px solid var(--accent-dark); border-radius: 999px; background: var(--accent-dark); color: #fff; font: inherit; font-weight: 700; box-shadow: 0 4px 14px rgba(24, 48, 68, .2); cursor: pointer; }
+    .back-to-top:hover { background: var(--accent); }
+    .back-to-top[hidden] { display: none; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     button, a { font: inherit; }
     button { cursor: pointer; }
     .entry-form button, .entry-actions button, .share-area button { min-height: 2.75rem; padding: .6rem 1rem; border: 1px solid var(--accent); border-radius: .5rem; background: var(--accent); color: #fff; font-weight: 650; }
@@ -416,6 +420,7 @@
       <footer><a href="./" id="sign-out">Sign out</a></footer>
     </section>
   </main>
+  <button id="back-to-top" class="back-to-top" type="button" aria-label="Back to top" hidden>↑ Back to top</button>
   <script>
     // This requests HRSA health-center locations for the ZIP code entered and reads each site's name, address, phone, and website; students should see clinic results directly below the search form.
     function searchHealthCenters(event) {
@@ -2209,6 +2214,18 @@
       sessionStorage.clear();
       location.href = "./";
     }
+
+    // This scrolls the page to the top when the patient presses the fixed button; students should return to the patient name and record heading.
+    function scrollToPageTop() {
+      var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+    }
+
+    var backToTopButton = document.getElementById("back-to-top");
+    window.addEventListener("scroll", function () {
+      backToTopButton.hidden = window.scrollY < 300;
+    }, { passive: true });
+    backToTopButton.addEventListener("click", scrollToPageTop);
 
     document.getElementById("sign-out").addEventListener("click", signOut);
     startPatientRecord();
