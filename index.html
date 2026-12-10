@@ -69,7 +69,11 @@
     .result-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
     .result-list li { padding: .85rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
     .clinic-results { margin: .5rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-    .overview-links { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .app-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; padding: 0; list-style: none; counter-reset: app-step; }
+    .app-flow li { position: relative; min-width: 0; padding: .85rem .9rem .85rem 2.8rem; border: 1px solid var(--line); border-radius: .65rem; background: #fff; counter-increment: app-step; }
+    .app-flow li::before { content: counter(app-step); position: absolute; left: .75rem; top: .78rem; display: grid; width: 1.45rem; height: 1.45rem; place-items: center; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-weight: 750; line-height: 1; }
+    .overview-links { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+    .overview-links > span { font-weight: 700; }
     .overview-links a { display: inline-block; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: .45rem; background: #fff; font-weight: 650; }
     .help-glossary { display: grid; grid-template-columns: minmax(8rem, .35fr) 1fr; gap: .45rem .9rem; margin: .8rem 0; }
     .help-glossary dt { font-weight: 700; }
@@ -151,13 +155,22 @@
         <div id="identity" class="identity" aria-live="polite"></div>
       </section>
       <section class="results" aria-labelledby="overview-title">
-        <h2 id="overview-title">At a glance</h2>
-        <p class="detail">Use these links to go straight to the information you need.</p>
+        <h2 id="overview-title">How this app works</h2>
+        <p class="detail">Follow these steps to use your health record and patient tools.</p>
+        <ol class="app-flow">
+          <li><strong>Sign in securely.</strong> Connect the app to the health record you choose and authorize access.</li>
+          <li><strong>Review your record.</strong> Check your identity, recent results, goals, conditions, medications, and care team.</li>
+          <li><strong>Track your health.</strong> Add glucose, blood pressure, height, or weight readings. Entries are saved to your patient record when the server allows it.</li>
+          <li><strong>Find support.</strong> Use the diabetes learning resources or search nearby health centers by ZIP code.</li>
+          <li><strong>Share when you choose.</strong> Create a secure link or QR code for a trusted person or clinic. Anyone who gets the link may be able to view the shared information.</li>
+        </ol>
         <nav aria-label="Health record sections" class="overview-links">
+          <span>Go to:</span>
           <a href="#results-title">Recent results</a>
           <a href="#goals-title">Goals</a>
           <a href="#activity-tracker-title">Food and activity</a>
           <a href="#contacts-title">Emergency contacts</a>
+          <a href="#education-title">Diabetes support</a>
           <a href="#share-title">Sharing</a>
         </nav>
         <p id="record-updated" class="metric-help">Checking when this record was refreshed…</p>
