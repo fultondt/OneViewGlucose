@@ -379,8 +379,8 @@
             <button id="save-practitioner" type="submit">Save practitioner</button>
             <button id="cancel-practitioner" class="secondary" type="button">Cancel</button>
           </div>
-          <p id="practitioner-status" role="status" aria-live="polite"></p>
         </form>
+        <p id="practitioner-status" role="status" aria-live="polite"></p>
         <ul id="practitioners" class="result-list"><li>Loading…</li></ul>
       </section>
       <section class="results" aria-labelledby="nutrition-title">
@@ -1990,9 +1990,11 @@
           form.hidden = true;
           document.getElementById("toggle-practitioner-form").setAttribute("aria-expanded", "false");
           status.textContent = "Practitioner saved and linked to this patient’s care team.";
+        }).catch(function () {
+          status.textContent = "The practitioner was created, but could not be linked to this patient. Check the care team before trying again to avoid a duplicate.";
         });
       }).catch(function () {
-        status.textContent = "We could not save and link this practitioner. Check that the FHIR server allows Practitioner and Patient updates, then try again.";
+        status.textContent = "We could not create the practitioner. Check that the FHIR server allows Practitioner updates, then try again.";
       }).finally(function () { button.disabled = false; });
     }
 
