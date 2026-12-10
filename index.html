@@ -292,7 +292,7 @@
             <a href="https://findahealthcenter.hrsa.gov/?os=os" target="_blank" rel="noopener noreferrer">Find a nearby health center on a map (HRSA)</a>
             <p class="metric-help">Search community health centers by city, state, ZIP code, or address, then contact a center about diabetes services. The locator and map are provided by HRSA.</p>
             <h3>Search nearby centers and view results here</h3>
-            <p class="metric-help">Enter a U.S. ZIP code to show HRSA-supported health centers below without leaving this page. Contact a center to ask whether it offers diabetes services.</p>
+            <p class="metric-help">Enter a U.S. ZIP code to show HRSA-supported health centers for that ZIP code below without leaving this page. Contact a center to ask whether it offers diabetes services.</p>
             <form id="clinic-search-form" class="entry-form">
               <div class="entry-fields">
                 <div class="entry-field"><label for="clinic-zip">ZIP code</label><input id="clinic-zip" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" placeholder="5-digit ZIP code" required></div>
@@ -363,7 +363,7 @@
       list.textContent = "";
       button.disabled = true;
       var query = new URLSearchParams({
-        where: "SITE_ZIP_CD='" + zip + "'",
+        where: "SITE_ZIP_CD LIKE '" + zip + "%'",
         outFields: "SITE_NM,SITE_ADDRESS,SITE_CITY,SITE_STATE_ABBR,SITE_ZIP_CD,SITE_PHONE_NUM,SITE_URL",
         returnGeometry: "false",
         returnDistinctValues: "true",
