@@ -37,7 +37,15 @@
     .identity { margin: .65rem 0 1.25rem; padding: 1.15rem; border: 1px solid #c9ddea; border-radius: .8rem; background: #f3f9fc; }
     .identity-heading { display: flex; align-items: center; gap: 1rem; margin-bottom: .9rem; min-width: 0; }
     .identity-heading .identity-name { margin: 0; }
-    .patient-photo { position: relative; display: grid; flex: 0 0 4.25rem; width: 4.25rem; height: 4.25rem; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: #e8f1f6; color: var(--ink); font-size: 1.15rem; font-weight: 750; }
+    .patient-photo-wrap { position: relative; flex: 0 0 4.25rem; width: 4.25rem; height: 4.25rem; }
+    .patient-photo { position: relative; display: grid; width: 100%; height: 100%; padding: 0; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: #e8f1f6; color: var(--ink); font: inherit; font-size: 1.15rem; font-weight: 750; cursor: pointer; }
+    .patient-photo:hover { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .patient-photo:disabled { cursor: wait; opacity: .7; }
+    .patient-photo img { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .patient-photo.has-photo img { display: block; }
+    .patient-photo.has-photo span { display: none; }
+    .patient-photo-status { margin: -.4rem 0 .8rem; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 36rem) { .patient-photo-wrap { flex-basis: 3.5rem; width: 3.5rem; height: 3.5rem; } }
     .patient-photo img { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .patient-photo.has-photo img { display: block; }
     .patient-photo.has-photo span { display: none; }
@@ -1278,6 +1286,14 @@
       heading.appendChild(nameNode);
       identity.appendChild(heading);
 
+      var photoStatus = document.createElement("p");
+      photoStatus.id = "photo-status";
+      photoStatus.className = "patient-photo-status";
+      photoStatus.setAttribute("role", "status");
+      photoStatus.setAttribute("aria-live", "polite");
+      photoStatus.textContent = "Select the photo circle to add or change your picture (maximum 2 MB).";
+      identity.appendChild(photoStatus);
+
       var fields = [
         { label: "Date of birth", value: formatPatientBirthDate(patient.birthDate) },
         { label: "Age", value: formatAge(patient.birthDate) },
@@ -1302,10 +1318,15 @@
       identity.appendChild(details);
     }
 
-    // This reads the Patient.photo attachment's contentType and embedded data; students should see the patient's picture or initials when no supported image is included.
+    // This reads Patient.photo contentType and embedded data; students should see the saved photo or initials, and can click the circle to choose a picture.
     function renderPatientPhoto(patient) {
-      var avatar = document.createElement("div");
+      var wrapper = document.createElement("div");
+      wrapper.className = "patient-photo-wrap";
+      var avatar = document.createElement("button");
+      avatar.type = "button";
       avatar.className = "patient-photo";
+      avatar.setAttribute("aria-label", "Add or change patient photo");
+      avatar.setAttribute("aria-describedby", "photo-status");
       var patientName = formatName(patient);
       var names = patientName.split(/\s+/).filter(Boolean);
       var initials = names.length > 1
@@ -1328,7 +1349,69 @@
         image.addEventListener("error", function () { image.remove(); });
         avatar.appendChild(image);
       }
-      return avatar;
+
+      var picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = "image/jpeg,image/png,image/gif,image/webp";
+      picker.hidden = true;
+      picker.setAttribute("aria-label", "Choose a patient photo");
+      picker.addEventListener("change", function () {
+        if (picker.files && picker.files[0]) savePatientPhoto(picker.files[0]);
+        picker.value = "";
+      });
+      avatar.addEventListener("click", function () { picker.click(); });
+      wrapper.appendChild(avatar);
+      wrapper.appendChild(picker);
+      return wrapper;
+    }
+
+    // This reads a selected image file's type and data, then updates Patient.photo; students should see the new picture saved to this patient or a clear error.
+    function savePatientPhoto(file) {
+      var status = document.getElementById("photo-status");
+      var button = document.querySelector(".patient-photo");
+      var patient = patientRecordData && patientRecordData.patient;
+      if (!authorizedClient || !patient) {
+        status.textContent = "Your patient record is not ready. Wait for loading to finish, then try again.";
+        return;
+      }
+      var allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+      if (!file || allowedTypes.indexOf(file.type) === -1) {
+        status.textContent = "Choose a JPEG, PNG, GIF, or WebP image.";
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        status.textContent = "This image is larger than 2 MB. Choose a smaller image.";
+        return;
+      }
+
+      var reader = new FileReader();
+      status.textContent = "Reading your picture…";
+      button.disabled = true;
+      reader.onload = function () {
+        var dataUrl = String(reader.result || "");
+        var base64Data = dataUrl.split(",")[1];
+        if (!base64Data) {
+          status.textContent = "We could not read that image. Please choose another file.";
+          button.disabled = false;
+          return;
+        }
+        var updatedPatient = JSON.parse(JSON.stringify(patient));
+        updatedPatient.photo = [{ contentType: file.type, data: base64Data }];
+        status.textContent = "Saving the picture to your patient record…";
+        authorizedClient.update(updatedPatient).then(function (savedPatient) {
+          patientRecordData.patient = savedPatient || updatedPatient;
+          renderIdentity(patientRecordData.patient);
+          document.getElementById("photo-status").textContent = "Your picture was saved to your patient record.";
+        }).catch(function () {
+          status.textContent = "We could not save the picture. Check that the FHIR server allows Patient updates, then try again.";
+          button.disabled = false;
+        });
+      };
+      reader.onerror = function () {
+        status.textContent = "We could not read that image. Please choose another file.";
+        button.disabled = false;
+      };
+      reader.readAsDataURL(file);
     }
 
     // This reads the US Core race or ethnicity extension on Patient, including its text, category, and detailed fields; students should see the recorded label or “Not recorded”.
