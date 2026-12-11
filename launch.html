@@ -34,12 +34,11 @@
       scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Observation.read patient/Goal.read patient/NutritionOrder.read patient/Coverage.read patient/Observation.write patient/Patient.write patient/Coverage.write patient/Practitioner.read patient/Practitioner.write",
       redirectUri: "index.html",
       iss: sandboxIss
-    }).catch(function () {
-      document.getElementById("signin-title").textContent = "Could not start sign-in";
-      document.getElementById("signin-status").hidden = true;
-      document.getElementById("error").textContent = "We couldn’t connect to the sign-in service. Check your connection and try again.";
-      document.getElementById("error").hidden = false;
-      document.getElementById("retry").hidden = false;
+    }).catch(function (error) {
+      document.querySelector("h1").textContent = "Could not start sign-in";
+      document.getElementById("error").textContent = error && error.message
+        ? "We could not connect to the sign-in service: " + error.message
+        : "We could not connect to the sign-in service. Please try again.";
     });
   </script>
 
