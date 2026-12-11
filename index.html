@@ -160,7 +160,10 @@
         <span>Your Health Information, all in one view</span>
       </div>
     </header>
-    <section id="signed-out" class="card signed-out-card" aria-labelledby="signed-out-title">
+    <section id="auth-check" class="card" role="status" aria-live="polite">
+      <p class="intro">Checking your sign-in…</p>
+    </section>
+    <section id="signed-out" class="card signed-out-card" aria-labelledby="signed-out-title" hidden>
       <div class="welcome-copy">
         <p class="welcome-eyebrow">Your patient record</p>
         <h1 id="signed-out-title">My Health Record</h1>
@@ -577,16 +580,20 @@
       FHIR.oauth2.ready()
         .then(function (client) {
           authorizedClient = client;
+          document.getElementById("auth-check").hidden = true;
           document.getElementById("signed-out").hidden = true;
           document.getElementById("record").hidden = false;
           return loadPatientRecord(client);
         })
         .catch(function (error) {
+          document.getElementById("auth-check").hidden = true;
           if (cameBackFromAuth) {
             document.getElementById("signed-out").hidden = true;
             document.getElementById("record").hidden = false;
             document.getElementById("loading").hidden = true;
             showError("We could not load your patient record. Please sign in again or try later.");
+          } else {
+            document.getElementById("signed-out").hidden = false;
           }
         });
     }
