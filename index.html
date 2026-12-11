@@ -24,20 +24,6 @@
     body { margin: 0; padding: clamp(.75rem, 2.5vw, 2rem); font-size: 1rem; line-height: 1.6; background: #f2f6fa; color: var(--ink); }
     main { width: min(100%, 80rem); margin: 0 auto; }
     .card { background: #fff; border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 4vw, 2.25rem); box-shadow: 0 12px 36px rgba(28, 55, 76, .08); }
-    .signed-out-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(15rem, .75fr); gap: clamp(1.5rem, 5vw, 3rem); align-items: center; min-height: 22rem; overflow: hidden; background: linear-gradient(120deg, #fff 0%, #fff 61%, #eff8fc 61%, #eff8fc 100%); }
-    .welcome-eyebrow { margin: 0 0 .6rem; color: var(--accent-dark); font-size: .85rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
-    .welcome-copy h1 { margin-bottom: .65rem; }
-    .welcome-copy .page-intro { margin-bottom: 1.25rem; }
-    .sign-in-button { display: inline-flex; min-height: 3rem; align-items: center; justify-content: center; padding: .7rem 1.25rem; border: 1px solid var(--accent); border-radius: .55rem; background: var(--accent); color: #fff; font-weight: 750; text-decoration: none; box-shadow: 0 4px 10px rgba(7, 91, 145, .16); }
-    .sign-in-button:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
-    .welcome-note { max-width: 38rem; margin: 1rem 0 0; color: var(--muted); font-size: .92rem; }
-    .welcome-preview { padding: 1.25rem; border: 1px solid #c9ddea; border-radius: .85rem; background: rgba(255,255,255,.85); }
-    .welcome-preview h2 { margin: 0 0 .7rem; font-size: 1.05rem; }
-    .welcome-preview ul { display: grid; gap: .7rem; margin: 0; padding-left: 1.25rem; }
-    @media (max-width: 42rem) {
-      .signed-out-card { grid-template-columns: 1fr; min-height: 0; background: #fff; }
-      .welcome-preview { background: #f3f9fc; }
-    }
     .brand { display: flex; align-items: center; justify-content: flex-start; gap: 1rem; margin: 0 auto 1rem; padding: .25rem .25rem .75rem; }
     .brand img { display: block; width: 10rem; height: 6rem; object-fit: cover; object-position: center 50%; border-radius: .65rem; }
     .brand-label { display: grid; gap: .15rem; }
@@ -160,6 +146,14 @@
         <span>Your Health Information, all in one view</span>
       </div>
     </header>
+    <section id="signed-out" class="card">
+      <h1 id="signed-out-title">My Health Record</h1>
+      <p class="intro page-intro">Sign in to view your health information and recent results.</p>
+      <ul>
+        <li><a href="./launch.html">Sign in</a></li>
+      </ul>
+    </section>
+
     <section id="record" class="card" hidden aria-labelledby="page-title">
       <h1 id="page-title">My Health Record</h1>
       <div id="loading" class="status" role="status">Loading your patient record…</div>
@@ -559,20 +553,16 @@
       FHIR.oauth2.ready()
         .then(function (client) {
           authorizedClient = client;
-          document.getElementById("auth-check").hidden = true;
           document.getElementById("signed-out").hidden = true;
           document.getElementById("record").hidden = false;
           return loadPatientRecord(client);
         })
         .catch(function (error) {
-          document.getElementById("auth-check").hidden = true;
           if (cameBackFromAuth) {
             document.getElementById("signed-out").hidden = true;
             document.getElementById("record").hidden = false;
             document.getElementById("loading").hidden = true;
             showError("We could not load your patient record. Please sign in again or try later.");
-          } else {
-            document.getElementById("signed-out").hidden = false;
           }
         });
     }
