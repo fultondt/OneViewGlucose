@@ -24,6 +24,23 @@
     body { margin: 0; padding: clamp(.75rem, 2.5vw, 2rem); font-size: 1rem; line-height: 1.6; background: #f2f6fa; color: var(--ink); }
     main { width: min(100%, 80rem); margin: 0 auto; }
     .card { background: #fff; border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 4vw, 2.25rem); box-shadow: 0 12px 36px rgba(28, 55, 76, .08); }
+    /* Welcome-screen styles stay scoped to the signed-out section. */
+    #signed-out.signed-out-card { padding: clamp(1.25rem, 4vw, 2.5rem); overflow: hidden; background: linear-gradient(135deg, #fff 0%, #f8fcff 54%, #e9f5fb 100%); }
+    #signed-out .welcome-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(17rem, .85fr); gap: clamp(1.5rem, 5vw, 3.25rem); align-items: center; }
+    #signed-out .welcome-kicker { margin: 0 0 .65rem; color: var(--accent-dark); font-size: .8rem; font-weight: 800; letter-spacing: .1em; }
+    #signed-out h1 { margin: 0 0 .7rem; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.12; letter-spacing: -.035em; }
+    #signed-out .welcome-lead { max-width: 34rem; margin: 0 0 1.35rem; color: #40586b; font-size: clamp(1.08rem, 2vw, 1.25rem); }
+    #signed-out .welcome-signin { display: inline-flex; min-height: 3.15rem; align-items: center; justify-content: space-between; gap: 1.25rem; padding: .7rem 1.1rem; border: 1px solid var(--accent); border-radius: .6rem; background: var(--accent); color: #fff; font-weight: 750; text-decoration: none; box-shadow: 0 5px 14px rgba(7, 91, 145, .18); }
+    #signed-out .welcome-signin:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+    #signed-out .welcome-note { max-width: 35rem; margin: 1rem 0 0; color: var(--muted); font-size: .92rem; }
+    #signed-out .welcome-preview { padding: clamp(1rem, 3vw, 1.4rem); border: 1px solid #c9ddea; border-radius: .9rem; background: rgba(255,255,255,.82); }
+    #signed-out .welcome-preview h2 { margin: 0 0 .9rem; font-size: 1.1rem; }
+    #signed-out .welcome-preview ul { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
+    #signed-out .welcome-preview li { display: flex; align-items: center; gap: .75rem; }
+    #signed-out .welcome-number { display: grid; width: 2.2rem; height: 2.2rem; flex: 0 0 2.2rem; place-items: center; border: 1px solid #c9ddea; border-radius: .65rem; background: #f1f8fc; color: var(--accent-dark); font-size: .82rem; font-weight: 800; }
+    #signed-out .welcome-preview strong, #signed-out .welcome-preview small { display: block; }
+    #signed-out .welcome-preview small { margin-top: .1rem; color: var(--muted); font-size: .88rem; }
+    @media (max-width: 44rem) { #signed-out .welcome-layout { grid-template-columns: 1fr; } }
     .brand { display: flex; align-items: center; justify-content: flex-start; gap: 1rem; margin: 0 auto 1rem; padding: .25rem .25rem .75rem; }
     .brand img { display: block; width: 10rem; height: 6rem; object-fit: cover; object-position: center 50%; border-radius: .65rem; }
     .brand-label { display: grid; gap: .15rem; }
@@ -146,12 +163,27 @@
         <span>Your Health Information, all in one view</span>
       </div>
     </header>
-    <section id="signed-out" class="card">
-      <h1 id="signed-out-title">My Health Record</h1>
-      <p class="intro page-intro">Sign in to view your health information and recent results.</p>
-      <ul>
-        <li><a href="./launch.html">Sign in</a></li>
-      </ul>
+    <section id="signed-out" class="card signed-out-card" aria-labelledby="signed-out-title">
+      <div class="welcome-layout">
+        <div class="welcome-copy">
+          <p class="welcome-kicker">ONEVIEW GLUCOSE · PATIENT PORTAL</p>
+          <h1 id="signed-out-title">My Health Record</h1>
+          <p class="welcome-lead">Your health information, brought together in one clear place.</p>
+          <a class="welcome-signin" href="./launch.html">
+            <span>Sign in securely</span>
+            <span aria-hidden="true">→</span>
+          </a>
+          <p class="welcome-note">Sign in through your connected SMART health service. Your record appears here after you approve access.</p>
+        </div>
+        <aside class="welcome-preview" aria-label="What you can find in your record">
+          <h2>Your health, organized</h2>
+          <ul>
+            <li><span class="welcome-number">01</span><span><strong>Recent results</strong><small>Review measurements and trends</small></span></li>
+            <li><span class="welcome-number">02</span><span><strong>Your care team</strong><small>Keep important contacts close</small></span></li>
+            <li><span class="welcome-number">03</span><span><strong>Daily health tools</strong><small>Track food, activity, and goals</small></span></li>
+          </ul>
+        </aside>
+      </div>
     </section>
 
     <section id="record" class="card" hidden aria-labelledby="page-title">
